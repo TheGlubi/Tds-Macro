@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from tdsmacro.calibration import Template, inspect
 from tdsmacro.desktop import InputArbiter
@@ -13,7 +13,8 @@ from tdsmacro.mock import Range
 from tdsmacro.mock_interface import MOCK_INTERFACE
 from tdsmacro.profile import read_json, save_profile, validate
 from tdsmacro.recorder import Recorder
-from tdsmacro.visual import Frame, POSITIONS, SIZE, center, quantify_number, recognize
+from tdsmacro.tower_evidence import tower_at
+from tdsmacro.visual import CONTROLS, NUMBERS, Frame, POSITIONS, SIZE, center, quantify_number, recognize
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT/"tdsmacro/profiles/offline-demo.json"
@@ -154,6 +155,35 @@ class PixelTests(unittest.TestCase):
             self.assertEqual(entry["draft"]["review"], "required")
             self.assertTrue((recorder.directory/entry["after"]).is_file())
 
+    def test_recording_zero_to_one_and_one_to_two_keep_displayed_levels(self):
+        with TemporaryDirectory() as temp:
+            recorder = Recorder(temp, read_json(DEMO))
+            model = Range(state="InMatch", cash=500)
+            placement = center(POSITIONS["A"])
+            upgrade = center(CONTROLS["upgrade"])
+            for moment, point in enumerate((placement,upgrade,upgrade),200):
+                recorder.event(point,moment,model.render(moment),before=True)
+                model.click(point,moment+.02)
+                recorder.event(point,moment+.02,model.render(moment+.02),before=False)
+            drafts = [entry["draft"] for entry in recorder.entries]
+            self.assertEqual([draft["kind"] for draft in drafts],["place","upgrade","upgrade"])
+            self.assertEqual([draft["params"].get("level") for draft in drafts],[None,1,2])
+            self.assertEqual(drafts[0]["verify"],{"field":"tower_present","op":"eq","value":True})
+
+    def test_mock_pixel_markers_distinguish_empty_zero_and_occluded(self):
+        model = Range(state="InMatch")
+        def observe(image):
+            return recognize(Frame(1,200,image,(0,0,*SIZE)),now=200)
+        self.assertIs(tower_at(observe(model.render(200)),"A").present,False)
+        model.click(center(POSITIONS["A"]),200)
+        image = model.render(200)
+        occupied = tower_at(observe(image),"A")
+        self.assertIs(occupied.present,True)
+        self.assertEqual(occupied.level,0)
+        x, y, digits = NUMBERS["tower_A"]
+        ImageDraw.Draw(image).rectangle((x,y,x+digits*16,y+18),fill="black")
+        self.assertIsNone(tower_at(observe(image),"A").present)
+
 
 class ExecutionTests(unittest.TestCase):
     def run_case(self, scenario):
@@ -190,6 +220,20 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(len(placements), 1)
         self.assertEqual(h.engine.wins, 1)
         self.assertEqual(h.model.towers["A"], 3)
+
+    def test_shared_sell_of_level_zero_requires_positive_absence_afterward(self):
+        with TemporaryDirectory() as temp:
+            data = read_json(DEMO)
+            place = data["actions"][0]
+            sell = dict(place,id="sell-scout",kind="sell",after=[place["id"]],
+                        verify={"field":"tower_present","op":"eq","value":False})
+            data["actions"], data["rules"] = [place,sell], []
+            h = Harness(temp,profile=data)
+            h.complete()
+            rows = h.journal.feed(limit=400)
+            self.assertIn("sell-scout",h.engine.completed)
+            self.assertNotIn("A",h.model.towers)
+            self.assertEqual(sum(row["status"]=="sent" and row["action"]=="sell-scout" for row in rows),1)
 
     def test_drop_marks_uncertain(self):
         h = self.run_case("drop")
@@ -232,16 +276,16 @@ class ExecutionTests(unittest.TestCase):
 
     def test_unknown_optional_skip_keeps_build_available(self):
         with TemporaryDirectory() as temp:
-            h = Harness(temp, "late")
-            for _ in range(400):
-                if h.model.wave >= 26 and h.model.state == "InMatch":
-                    h.model.scenario = "unreadable"
-                h.tick()
-                if h.engine.done:
-                    break
+            def unreadable_enemies(image):
+                x, y, digits = NUMBERS["enemies"]
+                ImageDraw.Draw(image).rectangle((x,y,x+digits*16,y+18),fill="black")
+                return image
+            h = Harness(temp,"late",render=unreadable_enemies)
+            h.complete()
             rows = h.journal.feed(limit=1000)
             self.assertTrue(any(row["status"] == "skipped" and row["action"] == "one-enemy-skip" for row in rows))
-            self.assertTrue(any(row["status"] == "confirmed" and row["action"] == "caravan" for row in rows))
+            self.assertTrue(any(row["status"] == "confirmed" and row["action"] == "caravan"
+                                and json.loads(row["details"])["wave"] >= 26 for row in rows))
 
     def test_call_rotation_and_caravan_during_build(self):
         h = self.run_case("normal")

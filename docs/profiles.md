@@ -23,3 +23,7 @@ The editor validates IDs, dependency order, action prerequisites and expected ou
 ## Teehee v1 revision 2
 
 The profile contains executable-schema entries for construction, dependencies, wave windows and observed tower-level outcomes. Placement identities are provisional until bound to the verified diagram. An upgrade level of `"max"` uses the observed tower maximum and blocks when that evidence is unreadable. `null` is accepted only for an explicitly unresolved draft item such as the Shotgunner level assignment, unknown Commander spacing or cooldown. Neither it nor unresolved source flags permit a run. The build timeout and recovery policy describe application handling, while unknown game ability timing is left unset.
+
+## Tower presence and upgrade levels
+
+Use `tower_present` to test whether the named tower is observed at its bound position. A positively empty slot gives `false`. Incomplete evidence or a different tower does not satisfy a presence or absence predicate. `tower_level` is the displayed upgrade level of the intended tower and is unknown when the slot is empty or the identity or level is unreadable. A placed Operator starts at level 0. A target of 2 means displayed level 2. Teehee revision 3 updates its presence conditions and leaves the numeric upgrade targets unchanged.

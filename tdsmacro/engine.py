@@ -8,6 +8,7 @@ import time
 from uuid import uuid4
 
 from .profile import validate
+from .tower_evidence import selected_tower, tower_at, valid_level
 from .visual import NumberRange
 
 
@@ -358,11 +359,18 @@ class Engine:
             return self.completed
         tower = self.profile["towers"].get(task.get("target"), {})
         placement = tower.get("placement")
-        if name == "tower_level":
-            return observation.get(f"tower_{placement}")
-        if name == "tower_max":
-            level, maximum = observation.get(f"tower_{placement}"), observation.get(f"max_level_{placement}")
-            return None if level is None or maximum is None else level == maximum
+        if name in ("tower_present", "tower_level", "tower_max"):
+            evidence = tower_at(observation, placement)
+            if name == "tower_present" and evidence.present is False:
+                return False
+            if not evidence.matches(self.interface.expected_tower_type(tower)):
+                return None
+            if name == "tower_present":
+                return True
+            if name == "tower_level":
+                return evidence.level
+            maximum = observation.get(f"max_level_{placement}")
+            return evidence.level == maximum if valid_level(maximum) else None
         return self.interface.value(observation, placement, name)
 
     def evaluate(self, task, obs, now, recurring=False):
@@ -431,16 +439,18 @@ class Engine:
     def action(self, task, obs, commit, recurring):
         name, kind, target = task["id"], task["kind"], task.get("target")
         params = task["params"]
-        slot = self.profile["towers"].get(target, {}).get("placement")
-        level = obs.get(f"tower_{slot}")
-        selected = obs.get("selected")
+        tower = self.profile["towers"].get(target, {})
+        slot = tower.get("placement")
+        expected_type = self.interface.expected_tower_type(tower)
+        evidence = tower_at(obs, slot)
+        level = evidence.level
         value = params.get("value")
         target_level = params.get("level")
         if self.interface.tower_transactions and kind in ("place", "select", "upgrade"):
             return self.bound_tower_action(task, obs, commit)
         if kind == "upgrade" and target_level == "max":
             target_level = obs.get(f"max_level_{slot}")
-            if type(target_level) is not int or target_level < 1:
+            if not valid_level(target_level):
                 self.required_unknown(f"{name} maximum level", self.clock(), obs)
                 return False
         button, point = None, None
@@ -450,69 +460,84 @@ class Engine:
         def exact_state(key, expected):
             return lambda fresh: fresh.get(key) == expected
 
-        if kind in ("place", "upgrade", "select", "sell", "targeting") and level is None:
-            self.required_unknown(f"{name} tower", self.clock(), obs)
-            return False
-        self.field_wait.pop(f"{name} tower", None)
+        def present(fresh):
+            return tower_at(fresh, slot).matches(expected_type)
+
+        def selected(fresh):
+            return selected_tower(fresh, slot, expected_type)
+
+        if kind in ("place", "upgrade", "select", "sell", "targeting", "ability", "track"):
+            if evidence.present is None:
+                if not recurring:
+                    self.required_unknown(f"{name} tower", self.clock(), obs)
+                return False
+            self.field_wait.pop(f"{name} tower", None)
+            if evidence.present and not present(obs):
+                self.stop(f"Unexpected tower type at {target}.", "Faulted", obs)
+                return True
         if kind == "place":
-            point, mandatory = self.interface.placements[slot], lambda fresh: (fresh.get(f"tower_{slot}") or 0) >= 1
-            if level and selected != slot and predicate(task["verify"], lambda key: obs.get(key)) is not True:
-                return self.select(slot, obs, name)
-            if level == 0 and not self.affordable(obs, "place", name):
+            point, mandatory = self.interface.placements[slot], present
+            if evidence.present and not selected(obs) and predicate(
+                task["verify"], lambda key: self.value_for(obs, task, key)
+            ) is not True:
+                return self.select(slot, obs, name, selected)
+            if evidence.present is False and not self.affordable(obs, "place", name):
                 return False
         elif kind in ("upgrade", "sell", "select", "targeting"):
-            if kind == "sell" and level == 0:
-                mandatory = exact_state(f"tower_{slot}", 0)
-            elif level == 0:
-                self.stop(f"Expected tower {target} is absent.", "Faulted", obs)
-                return True
+            if kind == "sell":
+                mandatory = lambda fresh: tower_at(fresh, slot).present is False
+            if evidence.present is False:
+                if kind != "sell":
+                    self.stop(f"Expected tower {target} is absent.", "Faulted", obs)
+                    return True
             elif kind == "upgrade" and level >= target_level:
-                if not params.get("path") or (selected == slot and obs.get("path") == params["path"]):
-                    mandatory = lambda fresh: (fresh.get(f"tower_{slot}") or 0) >= target_level
-                elif selected != slot:
-                    return self.select(slot, obs, name)
+                if not params.get("path") or (selected(obs) and obs.get("path") == params["path"]):
+                    mandatory = lambda fresh: present(fresh) and tower_at(fresh, slot).level >= target_level
+                elif not selected(obs):
+                    return self.select(slot, obs, name, selected)
                 else:
                     self.stop(f"Tower {target} has the wrong upgrade path.", "Faulted", obs)
                     return True
-            elif selected != slot and kind != "select":
-                return self.select(slot, obs, name)
+            elif not selected(obs) and kind != "select":
+                return self.select(slot, obs, name, selected)
             elif kind == "select":
-                point, mandatory = self.interface.placements[slot], exact_state("selected", slot)
+                point, mandatory = self.interface.placements[slot], selected
             elif kind == "upgrade":
                 if not self.affordable(obs, "upgrade", name):
                     return False
                 button = "upgrade"
-                mandatory = lambda fresh: fresh.get("selected") == slot and (fresh.get(f"tower_{slot}") or 0) == level+1
+                mandatory = lambda fresh: selected(fresh) and tower_at(fresh, slot).level == level+1
                 if level+1 < target_level:
-                    follow = lambda: None
-                    return self.send_action(task, obs, button, None, mandatory, follow, interim=True)
+                    return self.send_action(task, obs, button, None, mandatory, lambda: None, interim=True)
             elif kind == "sell":
-                button, mandatory = "sell", exact_state(f"tower_{slot}", 0)
+                button = "sell"
             else:
-                button, mandatory = "targeting", exact_state("targeting", value)
+                button, mandatory = "targeting", lambda fresh: selected(fresh) and fresh.get("targeting") == value
         elif kind == "ability":
             button = params.get("ability")
             if button not in ("call", "caravan", "dj"):
                 self.stop(f"Unsupported ability for {name}.", "Faulted", obs)
                 return True
             ready = f"{button}_ready"
-            if not level or self.value_for(obs, task, ready) is not True:
+            if evidence.present is False or self.value_for(obs, task, ready) is not True:
                 return False
             if button == "caravan" and not self.affordable(obs, "caravan", name):
                 return False
-            if selected != slot:
-                return self.select(slot, obs, name)
-            mandatory = lambda fresh: self.interface.ability_confirmation(obs, fresh, button, slot)
+            if not selected(obs):
+                return self.select(slot, obs, name, selected)
+            mandatory = lambda fresh: selected(fresh) and self.interface.ability_confirmation(obs, fresh, button, slot)
         elif kind == "track":
-            if not level:
+            if evidence.present is False:
                 return False
+
             def observed_track(frame):
                 return self.value_for(frame, task, "track")
+
             track = observed_track(obs)
-            button, mandatory = "track", lambda fresh: observed_track(fresh) == value
+            button, mandatory = "track", lambda fresh: present(fresh) and observed_track(fresh) == value
             if track != value:
-                if selected != slot:
-                    return self.select(slot, obs, name)
+                if not selected(obs):
+                    return self.select(slot, obs, name, selected)
                 modes = self.interface.track_order
                 if track not in modes or value not in modes:
                     self.required_unknown(f"{name} track", self.clock(), obs)
@@ -520,9 +545,9 @@ class Engine:
                 next_track = modes[(modes.index(track)+1) % len(modes)]
                 if next_track != value:
                     return self.send_action(task, obs, button, None,
-                                            lambda fresh: fresh.get("selected") == slot and observed_track(fresh) == next_track,
+                                            lambda fresh: selected(fresh) and observed_track(fresh) == next_track,
                                             lambda: None, interim=True)
-                mandatory = lambda fresh: fresh.get("selected") == slot and observed_track(fresh) == value
+                mandatory = lambda fresh: selected(fresh) and observed_track(fresh) == value
         elif kind == "skip":
             button, mandatory = "skip", exact_state("skipped", obs.get("wave"))
             if mandatory(obs):
@@ -610,9 +635,9 @@ class Engine:
             self.field_wait.pop(f"{name} cash", None)
         return cash is not None and cash >= cost
 
-    def select(self, slot, obs, name):
+    def select(self, slot, obs, name, verify):
         sent = self.submit(obs, f"{name}: select {slot}", self.interface.placements[slot],
-                           lambda fresh: fresh.state == "InMatch" and fresh.get("selected") == slot)
+                           lambda fresh: fresh.state == "InMatch" and verify(fresh))
         self.intermediate = sent
         return sent
 

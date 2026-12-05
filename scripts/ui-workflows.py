@@ -103,7 +103,7 @@ def run(directory):
             press(center(CONTROLS["primary"]))
             assert screen().state == "InMatch"
             press(center(POSITIONS["A"]))
-            assert screen().get("tower_A") == 1
+            assert screen().get("tower_present_A") is True and screen().get("tower_A") == 0
             assert any(entry["draft"] and entry["draft"]["kind"] == "place" for entry in app.recorder.entries)
             app.range.canvas.focus_force()
             render()

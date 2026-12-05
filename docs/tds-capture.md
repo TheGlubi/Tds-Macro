@@ -25,7 +25,8 @@ Add `--binding path\calibration.json` to report matching landmark-gated regions 
 | Loading, first match HUD, and stable Cataclysm camera landmarks before/after changes | Distinguish short loading from ready and verify the camera before clicking. |
 | Idle loadout and hover price for Operator, Shotgunner, Commander, DJ Booth, and Juggernaut | Positively identify the control for the requested tower and its price. |
 | Armed previews for each tower, with legal and illegal placement at the same named location | Identify placement mode, the armed tower, and legality at the intended point. |
-| Successful and rejected placement from the same viewpoint | Confirm the expected tower and detect a failed purchase. |
+| The positively empty slot before placement, the same slot with a correctly identified Operator at displayed level 0, and a wrong tower or a rejected placement | Bind absence separately from a base tower and reject incorrect placement confirmation. |
+| Matching Operator panel immediately after placement, after its first upgrade, and after its second upgrade | Bind displayed levels 0, 1 and 2 with no offset. |
 | Intended and wrong selected panels with readable identities and current levels | Bind selection and prevent upgrades to a similarly positioned tower. |
 | Next upgrade price, quoted level and available path selections | Bind the verified quote and upgrade path before purchase. |
 | Matching successful upgrade, failed upgrade, and observed maximum level | Confirm the resulting level/path and symbolic maximum. |
@@ -35,6 +36,10 @@ Add `--binding path\calibration.json` to report matching landmark-gated regions 
 | Win, loss, recognized disconnect, and ambiguous or unsupported game screens | Verify replay, fresh-match recovery and no-input unknown stopping. |
 
 The reusable tower workflow requires a positively observed empty placement, a matching loadout slot, and a price. It checks armed preview identity, moves the pointer under the same dispatch policy when a preview is required, checks legality at the target, and waits for the correct tower in the resulting image. A selected tower must match both the calibrated point and the panel identity. An upgrade requires the verified next level, a path when requested, a fresh price, and the resulting level/path. Imported calibration always remains passive. The optional `runtime.tower_workflow` object maps `loadout` tower names and `paths` path names to existing semantic controls. An adapter still needs real detectors to supply the required readings and a permitted dispatcher.
+
+### Slot observation contract
+
+For each placement, the decoder emits `tower_present_<slot>` from positive empty or occupied evidence. An empty slot has `false` and no tower type or level. An occupied slot has `true`, a positively identified `tower_type_<slot>`, and the exact displayed integer in `tower_<slot>` including 0. Missing or contradictory evidence is unknown. A different identified tower counts as occupied and cannot satisfy the intended tower condition. A selected panel also needs a matching slot, `selected_type`, and displayed `level`. Bind detectors for these fields from distinct empty, occupied, wrong-tower and occluded examples before relying on them.
 
 ## Guide details still unresolved
 

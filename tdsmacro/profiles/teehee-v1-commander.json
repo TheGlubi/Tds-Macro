@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "teehee-v1-commander",
-  "revision": 2,
+  "revision": 3,
   "name": "Teehee v1 • Commander",
   "provenance": "Teehee - v1 tab, Commander branch. Transcription from the approved implementation handoff.",
   "sources": [
@@ -169,15 +169,11 @@
       "target": "front_operator-01",
       "params": {},
       "after": [],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -194,15 +190,11 @@
       "after": [
         "place-front_operator-01"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -219,15 +211,11 @@
       "after": [
         "place-front_operator-02"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -247,9 +235,9 @@
         "place-front_operator-03"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -274,9 +262,9 @@
         "upgrade-front_operator-01-2"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -301,9 +289,9 @@
         "upgrade-front_operator-02-2"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -325,15 +313,11 @@
       "after": [
         "upgrade-front_operator-03-2"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -352,9 +336,9 @@
         "place-front_operator-04"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -375,15 +359,11 @@
       "after": [
         "upgrade-front_operator-04-2"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -402,9 +382,9 @@
         "place-front_operator-05"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -425,15 +405,11 @@
       "after": [
         "upgrade-front_operator-05-2"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -452,9 +428,9 @@
         "place-front_operator-06"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -475,15 +451,11 @@
       "after": [
         "upgrade-front_operator-06-2"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -502,9 +474,9 @@
         "place-front_operator-07"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -525,15 +497,11 @@
       "after": [
         "upgrade-front_operator-07-2"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -552,9 +520,9 @@
         "place-front_operator-08"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -575,15 +543,11 @@
       "after": [
         "upgrade-front_operator-08-2"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -602,9 +566,9 @@
         "place-front_operator-09"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -625,15 +589,11 @@
       "after": [
         "upgrade-front_operator-09-2"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -652,9 +612,9 @@
         "place-front_operator-10"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -675,15 +635,11 @@
       "after": [
         "upgrade-front_operator-10-2"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -702,9 +658,9 @@
         "place-front_operator-11"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -725,15 +681,11 @@
       "after": [
         "upgrade-front_operator-11-2"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -752,9 +704,9 @@
         "place-front_operator-12"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -775,15 +727,11 @@
       "after": [
         "upgrade-front_operator-12-2"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -802,9 +750,9 @@
         "place-front_operator-13"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -825,15 +773,11 @@
       "after": [
         "upgrade-front_operator-13-2"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -852,9 +796,9 @@
         "place-front_operator-14"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -875,15 +819,11 @@
       "after": [
         "upgrade-front_operator-14-2"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 1,
       "latest": 21,
@@ -924,9 +864,9 @@
         "dj-green"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -950,9 +890,9 @@
         "upgrade-dj-01-3"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -976,9 +916,9 @@
         "upgrade-front_operator-01-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1002,9 +942,9 @@
         "upgrade-front_operator-02-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1028,9 +968,9 @@
         "upgrade-front_operator-03-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1054,9 +994,9 @@
         "upgrade-front_operator-04-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1080,9 +1020,9 @@
         "upgrade-front_operator-05-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1106,9 +1046,9 @@
         "upgrade-front_operator-06-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1132,9 +1072,9 @@
         "upgrade-front_operator-07-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1158,9 +1098,9 @@
         "upgrade-front_operator-08-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1184,9 +1124,9 @@
         "upgrade-front_operator-09-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1210,9 +1150,9 @@
         "upgrade-front_operator-10-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1236,9 +1176,9 @@
         "upgrade-front_operator-11-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1262,9 +1202,9 @@
         "upgrade-front_operator-12-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1288,9 +1228,9 @@
         "upgrade-front_operator-13-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1314,9 +1254,9 @@
         "upgrade-front_operator-14-4"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -1337,15 +1277,11 @@
       "after": [
         "upgrade-dj-01-max"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -1364,9 +1300,9 @@
         "place-commander-01"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1390,9 +1326,9 @@
         "upgrade-commander-01-2"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1416,9 +1352,9 @@
         "upgrade-front_operator-01-5"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1442,9 +1378,9 @@
         "upgrade-front_operator-02-5"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1468,9 +1404,9 @@
         "upgrade-front_operator-03-5"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1494,9 +1430,9 @@
         "upgrade-front_operator-04-5"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1520,9 +1456,9 @@
         "upgrade-front_operator-05-5"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1546,9 +1482,9 @@
         "upgrade-front_operator-06-5"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1572,9 +1508,9 @@
         "upgrade-front_operator-07-5"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1598,9 +1534,9 @@
         "upgrade-front_operator-08-5"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1624,9 +1560,9 @@
         "upgrade-front_operator-09-5"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1650,9 +1586,9 @@
         "upgrade-front_operator-10-5"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1676,9 +1612,9 @@
         "upgrade-front_operator-11-5"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1702,9 +1638,9 @@
         "upgrade-front_operator-12-5"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1728,9 +1664,9 @@
         "upgrade-front_operator-13-5"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1751,15 +1687,11 @@
       "after": [
         "upgrade-front_operator-14-5"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -1778,9 +1710,9 @@
         "place-rear_operator-01"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1801,15 +1733,11 @@
       "after": [
         "upgrade-rear_operator-01-5"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -1828,9 +1756,9 @@
         "place-rear_operator-02"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1851,15 +1779,11 @@
       "after": [
         "upgrade-rear_operator-02-5"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -1879,9 +1803,9 @@
         "place-shotgunner-01"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1903,15 +1827,11 @@
       "after": [
         "upgrade-shotgunner-01-guide"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -1931,9 +1851,9 @@
         "place-shotgunner-02"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -1955,15 +1875,11 @@
       "after": [
         "upgrade-shotgunner-02-guide"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -1983,9 +1899,9 @@
         "place-shotgunner-03"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -2007,15 +1923,11 @@
       "after": [
         "upgrade-shotgunner-03-guide"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -2035,9 +1947,9 @@
         "place-shotgunner-04"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -2059,15 +1971,11 @@
       "after": [
         "upgrade-shotgunner-04-guide"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -2087,9 +1995,9 @@
         "place-shotgunner-05"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -2111,15 +2019,11 @@
       "after": [
         "upgrade-shotgunner-05-guide"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -2139,9 +2043,9 @@
         "place-shotgunner-06"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -2163,15 +2067,11 @@
       "after": [
         "upgrade-shotgunner-06-guide"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -2191,9 +2091,9 @@
         "place-shotgunner-07"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -2215,15 +2115,11 @@
       "after": [
         "upgrade-shotgunner-07-guide"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -2243,9 +2139,9 @@
         "place-shotgunner-08"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -2267,15 +2163,11 @@
       "after": [
         "upgrade-shotgunner-08-guide"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -2295,9 +2187,9 @@
         "place-shotgunner-09"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_level",
@@ -2322,9 +2214,9 @@
         "upgrade-shotgunner-09-guide"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2348,9 +2240,9 @@
         "upgrade-front_operator-01-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2374,9 +2266,9 @@
         "upgrade-front_operator-02-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2400,9 +2292,9 @@
         "upgrade-front_operator-03-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2426,9 +2318,9 @@
         "upgrade-front_operator-04-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2452,9 +2344,9 @@
         "upgrade-front_operator-05-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2478,9 +2370,9 @@
         "upgrade-front_operator-06-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2504,9 +2396,9 @@
         "upgrade-front_operator-07-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2530,9 +2422,9 @@
         "upgrade-front_operator-08-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2556,9 +2448,9 @@
         "upgrade-front_operator-09-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2582,9 +2474,9 @@
         "upgrade-front_operator-10-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2608,9 +2500,9 @@
         "upgrade-front_operator-11-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2634,9 +2526,9 @@
         "upgrade-front_operator-12-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2660,9 +2552,9 @@
         "upgrade-front_operator-13-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2686,9 +2578,9 @@
         "upgrade-front_operator-14-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2712,9 +2604,9 @@
         "upgrade-rear_operator-01-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2738,9 +2630,9 @@
         "upgrade-rear_operator-02-max"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2761,15 +2653,11 @@
       "after": [
         "upgrade-commander-01-max"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -2788,9 +2676,9 @@
         "place-commander-02"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2811,15 +2699,11 @@
       "after": [
         "upgrade-commander-02-max"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -2838,9 +2722,9 @@
         "place-commander-03"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "field": "tower_max",
@@ -2861,15 +2745,11 @@
       "after": [
         "upgrade-commander-03-max"
       ],
-      "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 0
-      },
+      "when": {},
       "verify": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "earliest": 22,
       "latest": 40,
@@ -2889,9 +2769,9 @@
         "place-juggernaut-01"
       ],
       "when": {
-        "field": "tower_level",
-        "op": "ge",
-        "value": 1
+        "field": "tower_present",
+        "op": "eq",
+        "value": true
       },
       "verify": {
         "all": [
@@ -3091,9 +2971,9 @@
       "when": {
         "all": [
           {
-            "field": "tower_level",
-            "op": "ge",
-            "value": 1
+            "field": "tower_present",
+            "op": "eq",
+            "value": true
           },
           {
             "field": "wave",

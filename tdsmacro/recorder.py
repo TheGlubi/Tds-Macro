@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from uuid import uuid4
 from .mock_interface import MOCK_INTERFACE
+from .tower_evidence import selected_tower, tower_at
 from .visual import Frame
 
 
@@ -93,22 +94,28 @@ class Recorder:
                    if tower.get("placement") == slot]
         if len(targets) != 1:
             return None
-        old, new = before.get(f"tower_{slot}"), after.get(f"tower_{slot}")
-        if old is None or new is None:
+        target = targets[0]
+        expected_type = self.interface.expected_tower_type(self.profile["towers"][target])
+        old, new = tower_at(before, slot), tower_at(after, slot)
+        if not selected_tower(after, slot, expected_type):
             return None
-        if old == 0 and new == 1:
-            kind, params = "place", {}
-        elif old > 0 and new == old+1:
-            kind, params = "upgrade", {"level":new}
-        elif before.get("targeting") and after.get("targeting") != before.get("targeting"):
+        if old.present is False and new.level == 0:
+            return self.draft("place", target, {}, {"field":"tower_present","op":"eq","value":True})
+        if not old.matches(expected_type):
+            return None
+        if new.level == old.level+1 and selected_tower(before, slot, expected_type):
+            kind, params = "upgrade", {"level":new.level}
+        elif new.level == old.level and selected_tower(before, slot, expected_type) and (
+            before.get("targeting") and after.get("targeting") != before.get("targeting")
+        ):
             kind, params = "targeting", {"value":after.get("targeting")}
-        elif before.get("selected") != slot and new > 0:
+        elif new.level == old.level and before.get("selected") not in (None, slot):
             kind, params = "select", {}
         else:
             return None
         verify = {"field":"selected", "op":"eq", "value":slot}
         if kind == "upgrade":
-            verify = {"all":[verify, {"field":"level","op":"ge","value":new}]}
+            verify = {"all":[verify, {"field":"tower_level","op":"ge","value":new.level}]}
         elif kind == "targeting":
             verify = {"all":[verify, {"field":"targeting","op":"eq","value":params["value"]}]}
         return self.draft(kind, targets[0], params, verify)

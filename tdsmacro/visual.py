@@ -22,6 +22,7 @@ STATES = {
     "Reconnecting": "#d57876", "LeavingUnmanagedMatch": "#bd80cb",
 }
 SECONDARY = {state: color for state, color in zip(STATES, reversed(list(STATES.values())))}
+MOCK_TOWER_TYPE = "Mock tower"
 SLOTS = ("A", "B", "C", "D")
 POSITIONS = {name: (66 + 122 * index, 207, 168 + 122 * index, 280)
              for index, name in enumerate(SLOTS)}
@@ -47,6 +48,7 @@ FLAGS = {
     "modifiers": (118, 173, {"Mock set": "#61bde4", "Wrong set": "#dc8b66"}),
     "loadout": (145, 173, {"Mock set": "#61bde4", "Wrong set": "#dc8b66"}),
     "selected": (571, 168, {"A": "#f9aa6c", "B": "#6f9fcd", "C": "#cb9399", "D": "#b9be90", "None": "#536675"}),
+    "selected_type": (665, 174, {MOCK_TOWER_TYPE: "#7caed9"}),
     "path": (638, 174, {"Top": "#f9aa6c", "Default": "#6f9fcd"}),
     "track": (459, 450, {"Green": "#61c7a1", "Red": "#f57c83", "Purple": "#c994e6"}),
     "targeting": (500, 450, {"First": "#61c7a1", "Last": "#f57c83"}),
@@ -56,6 +58,7 @@ FLAGS = {
 for index, name in enumerate(("ready", "call_ready", "caravan_ready", "dj_ready", "auto_skip", "guardian")):
     FLAGS[name] = (34 + index * 39, 450, {True: "#61c7a1", False: "#f57c83"})
 for slot, (x, _, _, bottom) in POSITIONS.items():
+    FLAGS[f"tower_present_{slot}"] = (x+83, bottom-9, {True: "#7caed9", False: "#e8c98a"})
     for index, key in enumerate(("call_ready", "caravan_ready", "dj_ready")):
         FLAGS[f"{key}_{slot}"] = (x+15+index*23, bottom-9, {True: "#61c7a1", False: "#f57c83"})
 
@@ -169,6 +172,10 @@ def recognize(frame, now=None):
         if state:
             value = next((key for key, color in palette.items() if pixels[x, y] == rgb(color)), None)
         set_reading(name, value, (x-4, y-4, x+5, y+5), "mock.color.v1")
+    for slot in SLOTS:
+        occupying = readings[f"tower_present_{slot}"]
+        set_reading(f"tower_type_{slot}", MOCK_TOWER_TYPE if occupying.value is True else None,
+                    occupying.region, "mock.color.v1")
     if state:
         buttons = frozenset(name for name,(x, y, _, _) in CONTROLS.items()
                             if pixels[x+8, y+5] == rgb(BUTTON))

@@ -1,7 +1,7 @@
 """Bindings for the synthetic test range."""
 from .interface import Interface
 from .mock import COSTS
-from .visual import CONTROLS, POSITIONS, center, recognize
+from .visual import MOCK_TOWER_TYPE, CONTROLS, POSITIONS, center, recognize
 
 
 def map_route(observation):
@@ -44,5 +44,6 @@ MOCK_INTERFACE = Interface(
     ability_confirmation=confirm_ability,
     track_order=("Green","Red","Purple"),
     dispatch_allowed=True,
+    synthetic_tower_type=MOCK_TOWER_TYPE,
     setup_observed={"loadout":"Mock set","modifiers":"Mock set"},
 )

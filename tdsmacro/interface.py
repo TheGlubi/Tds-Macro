@@ -24,6 +24,7 @@ class Interface:
     setup_observed: Mapping | None = None
     dispatch_allowed: bool = False
     tower_transactions: object | None = None
+    synthetic_tower_type: str | None = None
 
     def setup_errors(self, profile):
         if profile["setup"]["calibration"] != self.calibration:
@@ -39,6 +40,9 @@ class Interface:
 
     def expected_states(self, source, destination):
         return {destination, *self.shortcuts.get((source,destination), ())}
+
+    def expected_tower_type(self, tower):
+        return self.synthetic_tower_type or tower.get("type")
 
     def value(self, observation, placement, name):
         key = f"{name}_{placement}"

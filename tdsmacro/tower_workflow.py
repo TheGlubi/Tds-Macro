@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from typing import Callable, Mapping
 
+from .tower_evidence import selected_tower, tower_at, valid_level
 from .visual import Observation
 
 
@@ -28,11 +29,10 @@ class TowerWorkflow:
         kind, params = task["kind"], task["params"]
 
         def at_slot(fresh):
-            return fresh.get(f"tower_type_{slot}") == tower_type and valid_level(fresh.get(f"tower_{slot}"))
+            return tower_at(fresh, slot).matches(tower_type)
 
         def selected(fresh):
-            return (at_slot(fresh) and fresh.get("selected") == slot and fresh.get("selected_type") == tower_type
-                    and fresh.get("level") == fresh.get(f"tower_{slot}") and fresh.get("placement_mode") is False)
+            return selected_tower(fresh, slot, tower_type) and fresh.get("placement_mode") is False
 
         def armed(fresh):
             return fresh.get("placement_mode") is True and fresh.get("placement_type") == tower_type
@@ -55,14 +55,14 @@ class TowerWorkflow:
         def wrong_panel(fresh):
             return fresh.get("placement_mode") is True or fresh.get("selected") not in (slot,None)
 
-        level, mode = obs.get(f"tower_{slot}"), obs.get("placement_mode")
-        identity = obs.get(f"tower_type_{slot}")
+        evidence = tower_at(obs, slot)
+        level, mode = evidence.level, obs.get("placement_mode")
         if mode is None:
             return "placement mode"
         if kind == "place":
             if at_slot(obs):
                 return True if mode is False else "closed placement mode"
-            if type(level) is not int or level != 0 or identity is not None:
+            if evidence.present is not False:
                 return "positively verified empty placement"
             if mode is False:
                 control = self.loadout_controls.get(tower_type)
@@ -100,7 +100,8 @@ class TowerWorkflow:
         if level >= goal:
             return True if path is None or obs.get("path") == path else "verified upgrade path"
 
-        if obs.get("upgrade_level") != level+1:
+        next_level = obs.get("upgrade_level")
+        if not valid_level(next_level) or next_level != level+1:
             return "next upgrade level"
         if path and obs.get("upgrade_path") != path:
             control = self.path_controls.get(path)
@@ -118,10 +119,6 @@ class TowerWorkflow:
             return selected(fresh) and fresh.get("level") == level+1 and (not path or fresh.get("path") == path)
 
         return TowerStep("upgrade tower",upgraded,control="upgrade",price=price,intermediate=level+1 < goal,invalid=wrong_panel)
-
-
-def valid_level(value):
-    return type(value) is int and value >= 1
 
 
 def valid_price(value):

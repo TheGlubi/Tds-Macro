@@ -184,7 +184,7 @@ class Binding:
             return read_observation(frame, readings)
 
         return replace(interface, calibration=self.id, placements=self.points,
-                       controls=self.controls, observe=observe, dispatch_allowed=False,
+                       controls=self.controls, observe=observe, dispatch_allowed=False, synthetic_tower_type=None,
                        tower_transactions=self.tower_transactions or interface.tower_transactions)
 
 

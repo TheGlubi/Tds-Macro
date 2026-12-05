@@ -18,7 +18,7 @@ FIELDS = {
     "wave", "cash", "enemies", "guardian_hp", "selected", "level", "ready",
     "caravan_ready", "call_ready", "dj_ready", "track", "targeting", "camera",
     "auto_skip", "map", "mode", "speed", "modifiers", "loadout", "path",
-    "stock", "used", "skipped", "effect", "guardian", "completed", "tower_level", "tower_max", "purple_needed",
+    "stock", "used", "skipped", "effect", "guardian", "completed", "tower_present", "tower_level", "tower_max", "purple_needed",
 }
 MAX_PROFILE = 512_000
 

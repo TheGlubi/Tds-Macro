@@ -7,6 +7,7 @@ import tkinter as tk
 from PIL import Image, ImageDraw, ImageTk
 
 from .visual import (
+    MOCK_TOWER_TYPE,
     SIZE, STATES, SECONDARY, CONTROLS, POSITIONS, BG, PANEL, FG, DIM, AMBER, ERROR,
     FONT, paint_control, paint_flag, paint_number,
 )
@@ -104,10 +105,10 @@ class Range:
             case "MatchReady":
                 return {"primary": ("Start match", True)}
             case "InMatch":
-                level = self.towers.get(self.selected, 0)
+                level = self.towers.get(self.selected)
                 return {
-                    "upgrade": ("Upgrade  • 125", 0 < level < 6 and self.cash >= COSTS["upgrade"]),
-                    "sell": ("Sell", level > 0), "targeting": (f"Target: {self.targeting}", level > 0),
+                    "upgrade": ("Upgrade  • 125", level is not None and level < 6 and self.cash >= COSTS["upgrade"]),
+                    "sell": ("Sell", level is not None), "targeting": (f"Target: {self.targeting}", level is not None),
                     "call": ("Call to Arms", self.ready("call", now)),
                     "caravan": ("Caravan  • 150", self.ready("caravan", now) and self.cash >= COSTS["caravan"]),
                     "dj": ("DJ effect", self.ready("dj", now)), "track": (f"DJ: {self.track}", self.selected == "C"),
@@ -178,7 +179,7 @@ class Range:
         if slot:
             if slot not in self.towers and self.cash >= COSTS["place"]:
                 self.cash -= COSTS["place"]
-                self.towers[slot] = 1
+                self.towers[slot] = 0
             self.selected = slot if slot in self.towers else "None"
             return
         match control:
@@ -262,12 +263,15 @@ class Range:
         paint_number(draw, "guardian_hp", 15000 if self.wave == 39 else None)
         draw.text((568, 133), f"Selected  /  {self.selected}", font=FONT, fill=FG)
         paint_flag(draw, "selected", self.selected)
-        paint_number(draw, "level", self.towers.get(self.selected, 0))
+        if self.selected in self.towers:
+            paint_flag(draw, "selected_type", MOCK_TOWER_TYPE)
+        paint_number(draw, "level", self.towers.get(self.selected))
         paint_flag(draw, "path", self.path)
         for slot, box in POSITIONS.items():
             draw.rounded_rectangle(box, radius=8, fill=PANEL, outline=AMBER if slot == self.selected else None)
             draw.text((box[0]+12, box[1]+10), f"Position {slot}", font=FONT, fill=FG)
-            paint_number(draw, f"tower_{slot}", self.towers.get(slot, 0))
+            paint_flag(draw, f"tower_present_{slot}", slot in self.towers)
+            paint_number(draw, f"tower_{slot}", self.towers.get(slot))
             for name in ("call", "caravan", "dj"):
                 paint_flag(draw, f"{name}_ready_{slot}", self.ready(name, now, slot))
         for name in ("call", "caravan", "dj"):
