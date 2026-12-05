@@ -269,6 +269,7 @@ class App:
         self.button(runtime_row,"Bind saved draft",self.bind_calibration)
         self.button(runtime_row,"Check runtime calibration",self.check_runtime_calibration)
         self.button(runtime_row,"Capture game frame",self.capture_game_frame)
+        self.button(runtime_row,"Inspect Operator panel",self.inspect_operator_panel)
         ttk.Label(page, textvariable=self.cal_note, style="Accent.TLabel", wraplength=1050).pack(anchor="w", pady=(4, 8))
         self.cal_canvas = tk.Canvas(page, background=SURFACE, highlightthickness=0, width=690, height=370)
         self.cal_canvas.pack(fill="both", expand=True)
@@ -303,7 +304,7 @@ class App:
         self.button(row, "Save settings", self.save_settings, primary=True)
 
     def save_settings(self):
-        self.settings = {"scenario":self.scenario.get(), "repeat":self.repeat.get()}
+        self.settings.update(scenario=self.scenario.get(), repeat=self.repeat.get())
         write_json(self.directory/"settings.json", self.settings, backup=True)
         self.note.set("Settings saved.")
 
@@ -880,12 +881,14 @@ class App:
                 with Image.open(path) as image:
                     if image.width*image.height > 20_000_000:
                         raise ValueError("Screenshot exceeds the image size limit.")
-                    self.set_calibration(image.convert("RGB"))
-            except (OSError, ValueError) as error:
+                    self.set_calibration(image.convert("RGB"), path=Path(path))
+            except (OSError, ValueError, Image.DecompressionBombError) as error:
                 self.cal_note.set(str(error))
 
-    def set_calibration(self, image):
+    def set_calibration(self, image, *, path=None):
         self.calibration = image
+        self.calibration_path = path
+        self.operator_regions = {}
         self.points, self.cal_regions, self.region_origin = {}, {}, None
         stamp = time.monotonic()
         obs = recognize(Frame(1, stamp, image, (0, 0, *image.size)), now=stamp)
@@ -893,6 +896,84 @@ class App:
         state = obs.state or "Unknown"
         self.cal_note.set(f"{image.width} × {image.height}  •  Mock detector: {state}" + (f"  •  {values}" if values else ""))
         self.draw_calibration()
+
+    def inspect_operator_panel(self):
+        from .operator import ANNOTATION, inspect_file
+        image_path = getattr(self, "calibration_path", None)
+        if image_path is None:
+            self.cal_note.set("Load a TDS client screenshot before inspecting the Operator panel.")
+            return
+        sibling = image_path.with_name("capture.json")
+        metadata = tk.StringVar(value=str(sibling) if sibling.is_file() else "")
+        correction = tk.StringVar(value=str(ANNOTATION))
+        show = tk.BooleanVar(value=False)
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Passive Operator inspection")
+        dialog.transient(self.root)
+        dialog.grab_set()
+        layout = ttk.Frame(dialog, padding=15)
+        layout.pack(fill="both",expand=True)
+        for label, field in (("Capture metadata",metadata),("Viewport annotation",correction)):
+            row = ttk.Frame(layout)
+            row.pack(fill="x")
+            ttk.Label(row,text=label,width=20).pack(side="left")
+            ttk.Entry(row,textvariable=field,width=60).pack(side="left",fill="x",expand=True,padx=6)
+            def choose(target=field):
+                name = filedialog.askopenfilename(parent=dialog,filetypes=[("JSON","*.json")])
+                if name:
+                    target.set(name)
+            self.button(row,"Choose JSON",choose)
+        status = ttk.Label(layout,wraplength=860,justify="left")
+        status.pack(anchor="w", pady=8)
+        table = ttk.Frame(layout)
+        table.pack(fill="both",expand=True)
+        results = self.table(table,(("Field",145),("Value",95),("Similarity",85),("Detector",180),("Region / evidence",345)))
+        current = {}
+
+        def show_regions():
+            self.operator_regions = current.copy() if show.get() else {}
+            self.draw_calibration()
+
+        def inspect():
+            results.delete(*results.get_children())
+            current.clear()
+            try:
+                if not metadata.get():
+                    raise ValueError("Choose the screenshot's capture.json first.")
+                result = inspect_file(image_path,Path(metadata.get()),
+                                      Path(correction.get()) if correction.get() else None)
+            except (OSError,ValueError,Image.DecompressionBombError) as error:
+                status.configure(text=str(error))
+                show_regions()
+                return
+            viewport = result.viewport.effective
+            description = (f"{viewport.size[0]} × {viewport.size[1]}, {viewport.dpi} DPI, "
+                           f"{viewport.mode}, {viewport.language}, UI scale {viewport.ui_scale_percent}%")
+            if result.viewport.correction:
+                description += f"\nDeclared {result.viewport.declared.mode}. {result.viewport.correction}"
+            if result.rejection:
+                description += f"\n{result.rejection}"
+            status.configure(text=description)
+            labels = {"operator":"Selected panel","level":"Displayed level","cash":"Current cash",
+                      "quote":"Next upgrade quote","card":"Upgrade card","cash_covers_quote":"Cash covers quote"}
+            for key,evidence in result.fields.items():
+                reading = evidence.reading
+                value = reading.value
+                display = "Unknown" if value is None else "Yes" if value is True else "No" if value is False else str(value)
+                region = str(reading.region) if reading.region != (0,0,0,0) else "Computed"
+                score = "—" if key == "cash_covers_quote" else f"{reading.quality:.3f}"
+                results.insert("","end",values=(labels[key],display,score,reading.detector,
+                                                 f"{region} {evidence.reason}"))
+                if reading.region != (0,0,0,0):
+                    current[labels[key]] = reading.region
+            show_regions()
+
+        buttons = ttk.Frame(layout)
+        buttons.pack(fill="x",pady=(4,0))
+        self.button(buttons,"Inspect",inspect,True)
+        self.button(buttons,"Close",dialog.destroy)
+        ttk.Checkbutton(buttons,text="Show regions in preview",variable=show,command=show_regions).pack(side="left")
+        inspect()
 
     def draw_calibration(self):
         if not self.calibration:
@@ -910,6 +991,9 @@ class App:
             box = tuple(int(value*scale) for value in region)
             draw.rectangle(box, outline=ACCENT, width=2)
             draw.text((box[0]+3,box[1]+3), name, fill=ACCENT)
+        for region in getattr(self,"operator_regions",{}).values():
+            box = tuple(round(value*scale) for value in region)
+            draw.rectangle(box,outline="#76dcf0",width=2)
         self.cal_photo = ImageTk.PhotoImage(image, master=self.cal_canvas)
         self.cal_canvas.delete("all")
         self.cal_canvas.create_image(8, 8, image=self.cal_photo, anchor="nw")
@@ -1047,6 +1131,11 @@ class App:
             scale = int(values["scale"])
             if not 25 <= scale <= 400:
                 raise ValueError("Enter the observed UI scale between 25 and 400 percent.")
+            from .profile import identifier
+            if not identifier(values["language"]):
+                raise ValueError("Use a short UI language code such as en.")
+            self.settings["game_capture"] = {"mode":values["mode"],"language":values["language"],"scale":scale}
+            write_json(self.directory/"settings.json",self.settings,backup=True)
             self._game_capture_pending = True
             result = SimpleQueue()
             self.cal_note.set("Switch to the visible Roblox Player within five seconds. Capture saves locally.")
@@ -1070,7 +1159,7 @@ class App:
                     self.cal_note.set(str(output))
                     return
                 with Image.open(output/"client.png") as image:
-                    self.set_calibration(image.convert("RGB"))
+                    self.set_calibration(image.convert("RGB"), path=output/"client.png")
                 self.cal_note.set(f"Saved screenshot and display metadata to {output}")
 
             def start_capture():
@@ -1079,10 +1168,14 @@ class App:
 
             self.root.after(5000,start_capture)
 
+        preferences = self.settings.get("game_capture")
+        if not isinstance(preferences,dict):
+            preferences = {}
         self.edit_fields(self.root,"Capture one Roblox client frame",[
             ("label","Evidence label","loadout-idle",SAMPLES),
-            ("mode","Observed display mode","windowed",("windowed","fullscreen")),
-            ("language","Observed UI language","en",()), ("scale","Observed UI scale (%)","100",()),
+            ("mode","Observed display mode",preferences.get("mode","windowed"),("windowed","fullscreen")),
+            ("language","Observed UI language",preferences.get("language","en"),()),
+            ("scale","Observed UI scale (%)",preferences.get("scale",100),()),
         ],apply)
 
     def compare_calibration(self):

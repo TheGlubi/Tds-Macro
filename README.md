@@ -49,3 +49,4 @@ Local data is stored in `%LOCALAPPDATA%\TDS Macro` on Windows and `$XDG_DATA_HOM
 - [Baseline acceptance evidence](docs/acceptance.md)
 
 - [Passive Windows TDS capture and missing evidence checklist](docs/tds-capture.md)
+- [Passive Operator screenshot inspector and fixture checks](docs/operator-inspection.md)

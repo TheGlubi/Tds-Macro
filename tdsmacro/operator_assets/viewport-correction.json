@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "declared_mode": "windowed",
+  "effective_mode": "fullscreen",
+  "source": "Fullscreen setting reported in the supplied Operator handoff, 5 December 2026.",
+  "archive_sha256": "53753736d86d638e8e1665202f1c7a99f1658ae1b036f11cec4d06432f2dbb66",
+  "image_sha256": [
+    "471563a65128186be76fa89496eb404c94c7a68cb012d25ced149d9f71ae6f07",
+    "0337738f534bda2e8e007c374a83e791c0e85dfe0f1f85aa3e71a0c112fca841",
+    "1d6c42dd072823ae042c066549b0a8f24b8cd46c4fb07a5ac67c81c9a6a06db2",
+    "0eeac4a09dbc85d39b02ac63865e7f616012444c36ffdf9767fbd8b9baa54309",
+    "531dbcf199f342e1e50b65c1508f62159887b3ffd0b999320aedb2b1706e86e6"
+  ]
+}
