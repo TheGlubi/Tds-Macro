@@ -1,4 +1,6 @@
 """Desktop editor, calibration and recorder smoke test on a dedicated display."""
+import ctypes as C
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import time
@@ -103,8 +105,24 @@ def run(directory):
             press(center(POSITIONS["A"]))
             assert screen().get("tower_A") == 1
             assert any(entry["draft"] and entry["draft"]["kind"] == "place" for entry in app.recorder.entries)
-            app.range.canvas.event_generate("<KeyPress-Left>")
+            app.range.canvas.focus_force()
             render()
+            if sys.platform == "win32":
+                C.windll.user32.keybd_event(0x25,0,0,0)
+                C.windll.user32.keybd_event(0x25,0,2,0)
+            else:
+                native = desktop.native
+                send = native.test.XTestFakeKeyEvent
+                send.argtypes = [C.c_void_p,C.c_uint,C.c_int,C.c_ulong]
+                send.restype = C.c_int
+                key = native.x.XKeysymToKeycode(native.display,0xff51)
+                send(native.display,key,1,0)
+                send(native.display,key,0,0)
+                native.x.XSync(native.display,0)
+            deadline = time.monotonic()+1
+            while screen().get("camera") != "Rear" and time.monotonic() < deadline:
+                root.after(20)
+                render()
             assert screen().get("camera") == "Rear"
             assert any(entry["kind"] == "keyboard" and entry["draft"] and entry["draft"]["kind"] == "camera"
                        for entry in app.recorder.entries)

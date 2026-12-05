@@ -126,10 +126,10 @@ class Range:
 
     def click(self, point, now, fault=True):
         x, y = point
-        control = next((name for name, box in CONTROLS.items()
-                        if box[0] <= x <= box[2] and box[1] <= y <= box[3]), None)
         available = self.controls(now)
-        if control and (control not in available or not available[control][1]):
+        control = next((name for name, box in CONTROLS.items()
+                        if name in available and box[0] <= x <= box[2] and box[1] <= y <= box[3]), None)
+        if control and not available[control][1]:
             return
         if control is None and self.state != "InMatch":
             return

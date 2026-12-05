@@ -110,7 +110,7 @@ class RecorderTests(unittest.TestCase):
             model = Range(state="InMatch",wave_at=now)
             before = Frame(1,now,model.render(now),(0,0,*SIZE))
             model.camera = "Rear"
-            after = Frame(2,now+.01,model.render(now+.01),(0,0,*SIZE))
+            after = Frame(2,time.monotonic(),model.render(now),(0,0,*SIZE))
             event = FocusedEvent(42,7,"keyboard","Left",foreground=True,injected=False,accepts_text=False)
             for bad in (replace(event,target=2),replace(event,focus_epoch=8),replace(event,injected=True),
                         replace(event,foreground=False),replace(event,accepts_text=True),replace(event,control="a")):
