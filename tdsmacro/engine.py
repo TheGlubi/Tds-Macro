@@ -49,6 +49,48 @@ def predicate(condition, field):
     return False
 
 
+def ordered_rules(profile, rotation_used):
+    return sorted(profile["rules"], key=lambda rule: (-rule["priority"], rotation_used.get(rule["id"], -1)))
+
+
+def next_construction(profile, completed, skipped):
+    return next((task for task in profile["actions"] if task["id"] not in completed and task["id"] not in skipped), None)
+
+
+def task_window(task, wave):
+    if type(wave) is not int:
+        return "unknown"
+    if wave < task.get("earliest", 1):
+        return "early"
+    if wave > task.get("latest", 40):
+        return "late"
+    return "open"
+
+
+def missing_dependencies(task, completed):
+    return tuple(name for name in task.get("after", ()) if name not in completed)
+
+
+def strategy_value(interface, profile, completed, observation, task, name):
+    if name == "completed":
+        return completed
+    tower = profile["towers"].get(task.get("target"), {})
+    placement = tower.get("placement")
+    if name in ("tower_present", "tower_level", "tower_max"):
+        evidence = tower_at(observation, placement)
+        if name == "tower_present" and evidence.present is False:
+            return False
+        if not evidence.matches(interface.expected_tower_type(tower)):
+            return None
+        if name == "tower_present":
+            return True
+        if name == "tower_level":
+            return evidence.level
+        maximum = observation.get(f"max_level_{placement}")
+        return evidence.level == maximum if valid_level(maximum) else None
+    return interface.value(observation, placement, name)
+
+
 @dataclass
 class Pending:
     name: str
@@ -339,15 +381,14 @@ class Engine:
             self.required_unknown("wave", now, obs)
             return
         self.field_wait.pop("wave", None)
-        for item in sorted(self.profile["rules"], key=lambda rule:
-                           (-rule["priority"], self.rotation_used.get(rule["id"], -1))):
+        for item in ordered_rules(self.profile, self.rotation_used):
             if self.evaluate(item, obs, now, recurring=True):
                 return
-        for item in self.profile["actions"]:
-            if item["id"] not in self.completed and item["id"] not in self.skipped_actions:
-                self.evaluate(item, obs, now)
-                return
-        self.note = "Build complete. Observing waves and recurring rules."
+        item = next_construction(self.profile, self.completed, self.skipped_actions)
+        if item is not None:
+            self.evaluate(item, obs, now)
+        else:
+            self.note = "Build complete. Observing waves and recurring rules."
 
     def required_unknown(self, label, now, obs):
         self.note = f"Waiting for required evidence for {label}."
@@ -355,23 +396,7 @@ class Engine:
             self.stop(f"Required evidence remained unreadable for {label}.", "Faulted", obs)
 
     def value_for(self, observation, task, name):
-        if name == "completed":
-            return self.completed
-        tower = self.profile["towers"].get(task.get("target"), {})
-        placement = tower.get("placement")
-        if name in ("tower_present", "tower_level", "tower_max"):
-            evidence = tower_at(observation, placement)
-            if name == "tower_present" and evidence.present is False:
-                return False
-            if not evidence.matches(self.interface.expected_tower_type(tower)):
-                return None
-            if name == "tower_present":
-                return True
-            if name == "tower_level":
-                return evidence.level
-            maximum = observation.get(f"max_level_{placement}")
-            return evidence.level == maximum if valid_level(maximum) else None
-        return self.interface.value(observation, placement, name)
+        return strategy_value(self.interface, self.profile, self.completed, observation, task, name)
 
     def evaluate(self, task, obs, now, recurring=False):
         name, kind, target = task["id"], task["kind"], task.get("target")
@@ -381,10 +406,11 @@ class Engine:
             return False
         lookup = lambda key: self.value_for(obs, task, key)
         wave = obs.get("wave")
-        if type(wave) is not int:
+        window = task_window(task, wave)
+        if window == "unknown":
             return False
-        if not task.get("earliest", 1) <= wave <= task.get("latest", 40):
-            if not recurring and wave > task.get("latest", 40):
+        if window != "open":
+            if not recurring and window == "late":
                 if task["late"] == "skip":
                     self.skipped_actions.add(name)
                     self.record(name, "skipped", obs, reason="Wave window expired")
@@ -394,7 +420,7 @@ class Engine:
             if not recurring:
                 self.note = f"{name} waits for wave {task.get('earliest', 1)}."
             return False
-        if (not set(task.get("after", ())) <= self.completed or self.rule_after.get(name, 0) > now
+        if (missing_dependencies(task, self.completed) or self.rule_after.get(name, 0) > now
                 or self.rotation_after.get(rotation, 0) > now):
             return False
         # A skipped action must not satisfy a dependent action.

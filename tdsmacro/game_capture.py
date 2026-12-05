@@ -24,6 +24,7 @@ SAMPLES = (
     "upgrade-quote", "upgrade-path-choice", "upgrade-confirmed", "upgrade-rejected",
     "dj-track", "commander-ready", "ability-effect", "enemy-count", "guardian-hp",
     "results", "disconnect", "unknown-game-screen",
+    "camera-shifted", "tower-slot-empty", "same-type-other-slot", "auto-skip", "victory", "defeat",
 )
 
 
@@ -163,6 +164,29 @@ def capture_sample(directory, label, *, mode, language, scale, binding=None,
     return folder
 
 
+def capture_burst(directory, label, *, count, source=None, **options):
+    """Keep a short sequence together. Any failed focus/geometry check ends it."""
+    if type(count) is not int or not 1 <= count <= 8:
+        raise ValueError("Choose between one and eight full client captures.")
+    source = source or WindowsCapture()
+    parent = directory if count == 1 else directory / f"{label}-burst-{uuid4().hex[:12]}"
+    captures = []
+    issue = None
+    for number in range(count):
+        started = time.monotonic()
+        try:
+            path = capture_sample(parent, label, source=source, **options)
+        except OSError as error:
+            if not captures:
+                raise
+            issue = str(error)
+            break
+        captures.append(path)
+        if number+1 < count:
+            time.sleep(max(0.0, .5-(time.monotonic()-started)))
+    return parent if count > 1 else captures[0], captures, issue
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",type=Path,required=True)
@@ -171,6 +195,7 @@ def main():
     parser.add_argument("--language",required=True)
     parser.add_argument("--ui-scale",type=int,required=True)
     parser.add_argument("--delay",type=int,choices=range(2,16),default=5,metavar="2..15")
+    parser.add_argument("--frames",type=int,choices=range(1,9),default=1,metavar="1..8")
     parser.add_argument("--binding",type=Path)
     args = parser.parse_args()
     try:
@@ -179,11 +204,13 @@ def main():
         binding = Binding.load(args.binding) if args.binding else None
         print(f"Switch to the Roblox Player within {args.delay} seconds.",flush=True)
         time.sleep(args.delay)
-        folder = capture_sample(args.output,args.sample,mode=args.mode,language=args.language,
-                                scale=args.ui_scale,binding=binding,source=source)
+        folder, captures, issue = capture_burst(args.output,args.sample,count=args.frames,mode=args.mode,
+                                               language=args.language,scale=args.ui_scale,binding=binding,source=source)
     except (OSError,ValueError) as error:
         parser.exit(1,f"{error}\n")
     print(folder)
+    if issue:
+        parser.exit(1, f"Saved {len(captures)} frames before capture stopped. {issue}\n")
 
 
 if __name__ == "__main__":

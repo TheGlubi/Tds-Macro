@@ -34,6 +34,12 @@ EVIDENCE_REGIONS = {
 TOWER_PORTRAIT_BAND = (12, 497, 345, 663)
 
 
+def redact_portrait(crop):
+    x, y = EVIDENCE_REGIONS["tower_panel"][:2]
+    left, top, right, bottom = TOWER_PORTRAIT_BAND
+    crop.paste((0, 0, 0), (left-x, top-y, right-x, bottom-y))
+
+
 def verify_client(client):
     if not client.fills_monitor or client.size != SUPPORTED.size or client.dpi != SUPPORTED.dpi:
         raise OSError("Unsupported viewport. Use fullscreen 2560 × 1440 at 100% Windows scaling.")
@@ -54,6 +60,7 @@ class MonitorView:
     fields: dict[str, Evidence] | None = None
     client: Client | None = None
     captured_at: float = 0.0
+    strategy: object | None = None
 
 
 class EvidenceBatch:
@@ -78,8 +85,7 @@ class EvidenceBatch:
         for name, box in EVIDENCE_REGIONS.items():
             crop = frame.image.crop(box)
             if name == "tower_panel":
-                left_edge, top, right, bottom = TOWER_PORTRAIT_BAND
-                crop.paste((0, 0, 0), (left_edge-box[0], top-box[1], right-box[0], bottom-box[1]))
+                redact_portrait(crop)
             regions[name] = {"client_box": box, "image_box": (left, 0, left+crop.width, crop.height)}
             crops.append((crop, left))
             left += crop.width
@@ -121,9 +127,10 @@ class EvidenceBatch:
 
 class GameMonitor:
     def __init__(self, evidence_dir: Path | None = None, *, source_factory=WindowsCapture,
-                 screenshot=capture_pixels):
+                 screenshot=capture_pixels, dry_run=None):
         self.source_factory = source_factory
         self.screenshot = screenshot
+        self.dry_run = dry_run
         self.source = None
         self.batch = EvidenceBatch(evidence_dir) if evidence_dir is not None else None
         self.stop_event = threading.Event()
@@ -164,13 +171,14 @@ class GameMonitor:
                 sequence += 1
                 frame = Frame(sequence, stamp, image, client.rect)
                 fields = interpret(frame)
+                strategy = self.dry_run.observe(frame, fields) if self.dry_run else None
 
                 def still_current():
                     return (not self.stop_event.is_set() and time.monotonic()-stamp <= MAX_AGE
                             and self.source.is_foreground(client))
 
                 if still_current():
-                    self.latest = MonitorView("Capturing the focused Roblox client.", fields, client, stamp)
+                    self.latest = MonitorView("Capturing the focused Roblox client.", fields, client, stamp, strategy)
                     if self.batch and not self.batch.closed:
                         try:
                             self.batch.add(frame, client, still_current)

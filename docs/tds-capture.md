@@ -10,6 +10,8 @@ From an extracted ZIP, use the bundled interpreter for scripted inspection:
 
 Add `--binding path\calibration.json` to report matching landmark-gated regions in the manifest. Keep a separate reference set for each verified viewport and UI configuration. The recorder checks that the same Roblox Player remains in the foreground around the screenshot. Its occlusion sampling is a guard and still requires visually unobstructed evidence. The app does not launch or activate the game.
 
+For the next milestone, use the [single-match collection order](strategy-dry-run.md#collect-remaining-evidence-with-one-planned-match). **Capture game frame** can save a short burst. The CLI accepts `--frames 4` or `--frames 8`. Use fullscreen when that is the observed mode.
+
 ## Required images and what they block
 
 | Capture | Missing behavior it blocks |

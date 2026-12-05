@@ -127,6 +127,7 @@ def gui_start():
     import tkinter as tk
     from PIL import Image, ImageTk
     from tdsmacro.app import App
+    from tdsmacro.camera_view import CameraEditor
 
     with TemporaryDirectory(prefix="tds-verification-") as temp:
         root = tk.Tk()
@@ -143,7 +144,18 @@ def gui_start():
                     or len(app.monitor_fields) != 7
                     or any(values[0].get() != "Unknown" for values in app.monitor_fields.values())):
                 raise RuntimeError("The Game Monitor did not open with seven cleared fields.")
-            print("Tk opened Dashboard and Game Monitor and created a Pillow PhotoImage. No input checks ran.", flush=True)
+            strategy = app.strategy_view
+            strategy.parent.master.select(strategy.parent)
+            root.update()
+            if not strategy.details.winfo_viewable() or "Teehee v1" not in strategy.action.get():
+                raise RuntimeError("The Teehee dry-run view did not open.")
+            app.show("Calibration")
+            camera = CameraEditor(app, app.camera_path)
+            root.update()
+            if not camera.canvas.winfo_viewable() or "placements 0/30" not in camera.count.get():
+                raise RuntimeError("The Cataclysm calibration editor did not open.")
+            camera.dialog.destroy()
+            print("Tk opened Dashboard, Game Monitor, Teehee dry run and Cataclysm calibration. No input checks ran.", flush=True)
         finally:
             root.destroy()
 
@@ -186,7 +198,8 @@ def verify(report_dir):
                     return 1
             report["gui"] = {
                 "status": "passed" if gui.returncode == 0 else "failed", "exit_code": gui.returncode,
-                "checks": ["Dashboard", "Game Monitor idle page", "Pillow PhotoImage"],
+                "checks": ["Dashboard", "Game Monitor idle page", "Teehee dry-run view", "Cataclysm calibration editor",
+                           "Pillow PhotoImage"],
             }
             if gui.returncode:
                 return gui.returncode

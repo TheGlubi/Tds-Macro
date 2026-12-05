@@ -6,6 +6,8 @@ In TDS Macro, open **Game Monitor** and click **Start monitoring**. Switch back 
 
 The confidence column gives the similarity of a supported reading to its reference pixels. Unverified fields show **Unknown**. The selected tower, level and quote need matching panel evidence. **Upgrade availability** describes the observed card state. **Cash covers price** compares the cash and quote from the same screenshot. **Pre-wave** corresponds to the observed `--` counter. A recognized panel does not identify the instance or placement slot of a tower. Game input remains disabled.
 
+**Teehee dry run** displays strategy candidates and their evidence checks during monitoring or local recording replay. [Dry-run, camera calibration and capture instructions](strategy-dry-run.md)
+
 ## Recognition coverage
 
 The reader uses the same panel logic for Operator, Shotgunner, Commander, DJ Booth and Juggernaut. It reads the displayed level 0–7 and the displayed next price, including discounts and commas. The HUD recognizes all ten digits in wave and currency fields, pre-wave `--`, and cyan final-wave numbers. A legible **Fully Upgraded!** label with a matching card has no next price or affordability reading. A gray card with a readable red price is **Disabled**. If panel evidence is missing or unreliable, the tower fields read **Unknown**. A blank result supplies no placement, upgrade-path or tower-instance information.

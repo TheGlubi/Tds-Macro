@@ -1,4 +1,4 @@
-"""Standalone desktop interface. All game-like activity uses the offline range."""
+"""Standalone desktop interface for the offline range and passive TDS observation."""
 from __future__ import annotations
 
 import argparse
@@ -19,6 +19,8 @@ from zipfile import ZipFile, ZIP_DEFLATED
 from PIL import Image, ImageDraw, ImageTk
 
 from .calibration import Binding, Template, Viewport, bounds_are_valid, inspect, restore_draft
+from .camera_calibration import CameraCalibration
+from .camera_view import CameraEditor
 from .desktop import Desktop, InputArbiter, Target, capture_pixels, configure_dpi
 from .engine import Engine, Worker
 from .game_monitor import GameMonitor
@@ -27,6 +29,8 @@ from .mock_interface import MOCK_INTERFACE
 from .mock import RangeWindow, SCENARIOS
 from .profile import FIELDS, KINDS, MAX_PROFILE, new_profile, read_json, save_profile, validate, write_bytes, write_json
 from .recorder import Recorder
+from .strategy_view import StrategyView
+from .tds_dry_run import DryRun, TEEHEE_PATH
 from .visual import Frame, SIZE, recognize
 
 BACKGROUND, SURFACE, TEXT, MUTED, ACCENT = "#16181c", "#22262c", "#f2f3f5", "#aab0ba", "#e4a64b"
@@ -87,6 +91,7 @@ class App:
         self.history_at = 0.0
         self.record_count = 0
         self.game_monitor = None
+        self.camera_path = directory / "calibration" / "cataclysm-camera.json"
         self.current = "Dashboard"
         self.edited = None
         self.autosave = None
@@ -177,6 +182,7 @@ class App:
 
     def show(self, name):
         if self.current == "Game Monitor" and name != self.current:
+            self.strategy_view.close_replay()
             self.stop_game_monitor()
         for key, page in self.pages.items():
             page.pack_forget()
@@ -202,9 +208,15 @@ class App:
         self.monitor_evidence_status = tk.StringVar(master=self.root)
         ttk.Label(page, textvariable=self.monitor_status, style="Accent.TLabel", wraplength=840).pack(anchor="w", pady=(10, 3))
         ttk.Label(page, textvariable=self.monitor_evidence_status, style="Muted.TLabel", wraplength=840).pack(anchor="w")
-
-        table = ttk.Frame(page)
-        table.pack(fill="x", pady=(14, 0))
+        self.monitor_open = self.button(page, "Open evidence folder", self.open_monitor_evidence)
+        self.monitor_open.pack_configure(side="top", anchor="w")
+        self.monitor_open.state(["disabled"])
+        tabs = ttk.Notebook(page)
+        tabs.pack(fill="both", expand=True, pady=(8, 0))
+        table = ttk.Frame(tabs, padding=10)
+        plan = ttk.Frame(tabs, padding=8)
+        tabs.add(table, text="Readings")
+        tabs.add(plan, text="Teehee dry run")
         self.monitor_fields = {}
         for column, title in enumerate(("Reading", "Current value", "Match confidence", "Evidence")):
             ttk.Label(table, text=title, style="Accent.TLabel").grid(row=0, column=column, sticky="w", padx=(0, 15), pady=(0, 5))
@@ -220,10 +232,7 @@ class App:
                 ttk.Label(table, textvariable=variable, wraplength=395 if column == 3 else 125,
                           style="Muted.TLabel" if column == 3 else "TLabel").grid(
                               row=row, column=column, sticky="nw", padx=(0, 15), pady=5)
-        ttk.Label(page, text="Readings clear when Roblox loses focus. Turn on evidence before playing to collect local UI crops.",
-                  style="Muted.TLabel", wraplength=840).pack(anchor="w", pady=(12, 0))
-        self.monitor_open = self.button(page, "Open evidence folder", self.open_monitor_evidence)
-        self.monitor_open.state(["disabled"])
+        self.strategy_view = StrategyView(self, plan)
         if sys.platform != "win32":
             self.monitor_start.state(["disabled"])
             self.monitor_status.set("Passive Roblox capture requires Windows.")
@@ -231,8 +240,16 @@ class App:
     def start_game_monitor(self):
         if sys.platform != "win32" or (self.game_monitor and self.game_monitor.thread.is_alive()):
             return
+        self.strategy_view.close_replay()
         folder = self.directory / "game-monitor-evidence" if self.monitor_evidence.get() else None
-        self.game_monitor = GameMonitor(folder)
+        camera, issue = None, None
+        if self.camera_path.is_file():
+            try:
+                slots = [tower["placement"] for tower in read_json(TEEHEE_PATH)["towers"].values()]
+                camera = CameraCalibration.load(self.camera_path, slots)
+            except (OSError, ValueError, Image.DecompressionBombError) as error:
+                issue = f"Saved camera reference unavailable. {error}"
+        self.game_monitor = GameMonitor(folder, dry_run=DryRun(camera, camera_issue=issue))
         self.game_monitor.thread.start()
         self.refresh_game_monitor()
 
@@ -258,17 +275,28 @@ class App:
         self.monitor_start.state(["disabled"] if alive else ["!disabled"])
         self.monitor_collect.state(["disabled"] if alive else ["!disabled"])
         self.monitor_stop.state(["!disabled"] if active else ["disabled"])
+        batch = monitor.batch
+        self.monitor_open.state(["!disabled"] if batch and batch.count else ["disabled"])
+        if self.strategy_view.replaying:
+            return
         view = monitor.view()
         self.monitor_status.set(view.status)
-        batch = monitor.batch
         if batch:
             status = batch.status if active or batch.closed else f"{batch.count} evidence samples saved locally. {batch.folder}"
         else:
             status = "Evidence saving is off."
         self.monitor_evidence_status.set(status)
-        self.monitor_open.state(["!disabled"] if batch and batch.count else ["disabled"])
+        self.show_monitor_fields(view.fields)
+        self.strategy_view.render(view.strategy)
+
+    def display_replay(self, status, fields):
+        self.monitor_status.set(status)
+        self.monitor_evidence_status.set("Local recording · gameplay input disabled")
+        self.show_monitor_fields(fields)
+
+    def show_monitor_fields(self, fields):
         for name, (value_text, confidence, reason) in self.monitor_fields.items():
-            evidence = view.fields.get(name) if view.fields else None
+            evidence = fields.get(name) if fields else None
             value = evidence.reading.value if evidence else None
             if value is None:
                 display = "Unknown"
@@ -371,6 +399,7 @@ class App:
         self.button(runtime_row,"Check runtime calibration",self.check_runtime_calibration)
         self.button(runtime_row,"Capture game frame",self.capture_game_frame)
         self.button(runtime_row,"Inspect Operator panel",self.inspect_operator_panel)
+        self.button(runtime_row,"Cataclysm camera and placements",lambda: CameraEditor(self, self.camera_path))
         ttk.Label(page, textvariable=self.cal_note, style="Accent.TLabel", wraplength=1050).pack(anchor="w", pady=(4, 8))
         self.cal_canvas = tk.Canvas(page, background=SURFACE, highlightthickness=0, width=690, height=370)
         self.cal_canvas.pack(fill="both", expand=True)
@@ -845,6 +874,7 @@ class App:
             self.engine.arbiter.stop()
 
     def close(self):
+        self.strategy_view.close_replay()
         self.stop_game_monitor()
         self.stop()
         if self.worker:
@@ -855,6 +885,7 @@ class App:
 
     def poll(self):
         if self.current == "Game Monitor":
+            self.strategy_view.poll()
             self.refresh_game_monitor()
         self.update_target()
         running = self.children_changed()
@@ -1221,7 +1252,7 @@ class App:
         ],apply)
 
     def capture_game_frame(self):
-        from .game_capture import SAMPLES, WindowsCapture, capture_sample
+        from .game_capture import SAMPLES, capture_burst
         if sys.platform != "win32":
             self.cal_note.set("Passive Roblox client capture requires Windows. You can open an existing screenshot here.")
             return
@@ -1233,6 +1264,9 @@ class App:
             if self.children_changed() or getattr(self, "_game_capture_pending", False):
                 raise ValueError("Wait for the current capture or stop the offline session first.")
             scale = int(values["scale"])
+            count = int(values["count"])
+            if not 1 <= count <= 8:
+                raise ValueError("Choose between one and eight full client captures.")
             if not 25 <= scale <= 400:
                 raise ValueError("Enter the observed UI scale between 25 and 400 percent.")
             from .profile import identifier
@@ -1246,9 +1280,8 @@ class App:
 
             def capture():
                 try:
-                    path = capture_sample(self.directory/"game-captures",values["label"],mode=values["mode"],
-                                          language=values["language"],scale=scale,source=WindowsCapture())
-                    result.put(path)
+                    result.put(capture_burst(self.directory/"game-captures",values["label"],count=count,
+                                             mode=values["mode"],language=values["language"],scale=scale))
                 except Exception as error:
                     result.put(error)
 
@@ -1262,9 +1295,12 @@ class App:
                 if isinstance(output,Exception):
                     self.cal_note.set(str(output))
                     return
-                with Image.open(output/"client.png") as image:
-                    self.set_calibration(image.convert("RGB"), path=output/"client.png")
-                self.cal_note.set(f"Saved screenshot and display metadata to {output}")
+                folder, captures, issue = output
+                latest = captures[-1]/"client.png"
+                with Image.open(latest) as image:
+                    self.set_calibration(image.convert("RGB"), path=latest)
+                note = f"Saved {len(captures)} screenshot pair(s) to {folder}."
+                self.cal_note.set(f"{note} Capture stopped. {issue}" if issue else note)
 
             def start_capture():
                 threading.Thread(target=capture,daemon=True,name="passive-capture").start()
@@ -1275,11 +1311,12 @@ class App:
         preferences = self.settings.get("game_capture")
         if not isinstance(preferences,dict):
             preferences = {}
-        self.edit_fields(self.root,"Capture one Roblox client frame",[
+        self.edit_fields(self.root,"Capture Roblox client evidence",[
             ("label","Evidence label","loadout-idle",SAMPLES),
             ("mode","Observed display mode",preferences.get("mode","windowed"),("windowed","fullscreen")),
             ("language","Observed UI language",preferences.get("language","en"),()),
             ("scale","Observed UI scale (%)",preferences.get("scale",100),()),
+            ("count","Frames (one or short burst)","1",("1","4","8")),
         ],apply)
 
     def compare_calibration(self):
@@ -1378,13 +1415,16 @@ class App:
         try:
             with Image.open(path) as source:
                 image = source.copy()
-            image.thumbnail((900, 580))
-            dialog = tk.Toplevel(self.root)
-            dialog.title(title)
-            dialog.photo = ImageTk.PhotoImage(image, master=dialog)
-            ttk.Label(dialog, image=dialog.photo).pack()
+            self.show_local_image(image, title)
         except OSError as error:
             messagebox.showinfo(title, str(error), parent=self.root)
+
+    def show_local_image(self, image, title):
+        image.thumbnail((900, 580))
+        dialog = tk.Toplevel(self.root)
+        dialog.title(title)
+        dialog.photo = ImageTk.PhotoImage(image, master=dialog)
+        ttk.Label(dialog, image=dialog.photo).pack()
 
     def export_diagnostics(self):
         path = filedialog.asksaveasfilename(parent=self.root, defaultextension=".zip", initialfile="tds-diagnostics.zip")

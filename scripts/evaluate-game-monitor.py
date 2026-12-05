@@ -2,21 +2,15 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import asdict
 import json
 from pathlib import Path
-import re
 import sys
 
-from PIL import Image
-
-from tdsmacro.game_monitor import EVIDENCE_REGIONS, interpret
-from tdsmacro.operator import SUPPORTED
+from tdsmacro.game_monitor import interpret
 from tdsmacro.profile import read_json
-from tdsmacro.visual import Frame
+from tdsmacro.tds_replay import SAMPLE, read_frame
 
 
-SAMPLE = re.compile(r"sample-[0-9]{4}")
 FIELDS = ("wave", "cash", "tower", "level", "quote", "card", "cash_covers_quote")
 
 
@@ -40,34 +34,6 @@ def labeled_split(path):
             }[name]:
                 raise ValueError(f"Invalid truth value type for {name}.")
     return validation
-
-
-def read_frame(folder, sample, index):
-    metadata = read_json(folder / f"{sample}.json")
-    settings = asdict(SUPPORTED)
-    settings["size"] = list(SUPPORTED.size)
-    if metadata["schema_version"] != 1 or metadata["viewport"] != settings:
-        raise ValueError(f"{sample} uses unsupported capture settings.")
-    if metadata["image"] != f"{sample}.png":
-        raise ValueError(f"{sample} has an unexpected image name.")
-    with Image.open(folder / metadata["image"], formats=("PNG",)) as source:
-        # The app emits touching crops at y=0 and pads the bottom of shorter regions.
-        expected_size = (sum(box[2]-box[0] for box in EVIDENCE_REGIONS.values()),
-                         max(box[3]-box[1] for box in EVIDENCE_REGIONS.values()))
-        if source.size != expected_size:
-            raise ValueError(f"{sample} has unexpected crop dimensions.")
-        sheet = source.convert("RGB")
-    image = Image.new("RGB", SUPPORTED.size)
-    x = 0
-    for name, box in EVIDENCE_REGIONS.items():
-        mapped = metadata["regions"][name]
-        width, height = box[2]-box[0], box[3]-box[1]
-        image_box = (x, 0, x+width, height)
-        if mapped["client_box"] != list(box) or mapped["image_box"] != list(image_box):
-            raise ValueError(f"{sample} has an unexpected {name} crop map.")
-        image.paste(sheet.crop(image_box), box[:2])
-        x += width
-    return Frame(index, float(index), image, (0, 0, *SUPPORTED.size))
 
 
 def summarize(pairs):
