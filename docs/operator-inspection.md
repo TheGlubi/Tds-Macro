@@ -38,3 +38,11 @@ The detector uses fixed client-relative regions for the title, panel marker, Lev
 The level-2 panel's separate Cost row shows 1,325, while the next upgrade quote shows 1,250. The arithmetic affordability result uses the cash HUD and next-upgrade quote and is separate from card appearance. Panel identity does not imply a verified strategy tower, a placement result, a legal preview or an in-match state. The terrain framing changes between the first two and last three captures. The capture timestamps and views support static examples only. These seed fixtures do not establish general recognition accuracy.
 
 The inspector never dispatches. There is no validated game adapter, actual game transaction or live-readiness conclusion from these images. The original rules-review gate remains in force.
+
+## Verified build
+
+Tested source `3e990578996b5433a12b320106c1b5203f86cb78`, from reviewed baseline `d347184`. The Windows ZIP in build commit `9606f8929019de752d52999c545dffc5acc1319b` contains byte-identical application code, glyph masks, scripts and tests from the tested source. Its SHA-256 is `5baddc6cb2d3e1886225133e26602b35af21cc31a5568e96d37eaf7984645777`.
+
+All 60 automated tests passed on Linux from source and again against the extracted package using Linux Python. The five original images matched the table, and separate synthetic cases covered clipping, occlusion, unsupported glyphs, incompatible viewport settings and new digit combinations. The original-image group verified zero dispatch. The native Linux Calibration dialog read the level-0 original and displayed optional diagnostic regions. The existing native editor and recorder smoke also passed.
+
+A run without the optional originals explicitly skipped the real-image group. No Windows execution of this build, Windows endurance, or live-game attempts were performed.
