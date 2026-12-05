@@ -6,9 +6,11 @@ from copy import deepcopy
 import json
 import logging
 import os
+from queue import Empty, SimpleQueue
 from pathlib import Path
 import sys
 import time
+import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from uuid import uuid4
@@ -266,6 +268,7 @@ class App:
         runtime_row.pack(fill="x")
         self.button(runtime_row,"Bind saved draft",self.bind_calibration)
         self.button(runtime_row,"Check runtime calibration",self.check_runtime_calibration)
+        self.button(runtime_row,"Capture game frame",self.capture_game_frame)
         ttk.Label(page, textvariable=self.cal_note, style="Accent.TLabel", wraplength=1050).pack(anchor="w", pady=(4, 8))
         self.cal_canvas = tk.Canvas(page, background=SURFACE, highlightthickness=0, width=690, height=370)
         self.cal_canvas.pack(fill="both", expand=True)
@@ -697,6 +700,9 @@ class App:
                        if self.range and self.range.alive() else None)
 
     def start(self):
+        if getattr(self, "_game_capture_pending", False):
+            self.note.set("Wait for the passive capture to finish.")
+            return
         if self.children_changed():
             return
         if self.edited == self.pick.get() and not self.save_editor(silent=True):
@@ -968,6 +974,7 @@ class App:
                     name, point = row.split("=",1)
                     controls[name.strip()] = point.strip()
             data["runtime"] = {
+                **(data.get("runtime") or {}),
                 "id":values["id"],
                 "viewport":{"dpi":int(values["dpi"]),"mode":values["mode"],"language":values["language"],
                             "ui_scale_percent":int(values["scale"])},
@@ -1023,6 +1030,59 @@ class App:
         self.edit_fields(self.root,"Current screenshot settings",[
             ("dpi","Observed DPI","",()), ("mode","Display mode","windowed",("windowed","fullscreen")),
             ("language","UI language","",()), ("scale","UI scale (%)","",()),
+        ],apply)
+
+    def capture_game_frame(self):
+        from .game_capture import SAMPLES, WindowsCapture, capture_sample
+        if sys.platform != "win32":
+            self.cal_note.set("Passive Roblox client capture requires Windows. You can open an existing screenshot here.")
+            return
+        if self.children_changed() or getattr(self, "_game_capture_pending", False):
+            self.cal_note.set("Wait for the current capture or stop the offline session first.")
+            return
+
+        def apply(values):
+            if self.children_changed() or getattr(self, "_game_capture_pending", False):
+                raise ValueError("Wait for the current capture or stop the offline session first.")
+            scale = int(values["scale"])
+            if not 25 <= scale <= 400:
+                raise ValueError("Enter the observed UI scale between 25 and 400 percent.")
+            self._game_capture_pending = True
+            result = SimpleQueue()
+            self.cal_note.set("Switch to the visible Roblox Player within five seconds. Capture saves locally.")
+
+            def capture():
+                try:
+                    path = capture_sample(self.directory/"game-captures",values["label"],mode=values["mode"],
+                                          language=values["language"],scale=scale,source=WindowsCapture())
+                    result.put(path)
+                except Exception as error:
+                    result.put(error)
+
+            def finish():
+                try:
+                    output = result.get_nowait()
+                except Empty:
+                    self.root.after(150,finish)
+                    return
+                self._game_capture_pending = False
+                if isinstance(output,Exception):
+                    self.cal_note.set(str(output))
+                    return
+                with Image.open(output/"client.png") as image:
+                    self.set_calibration(image.convert("RGB"))
+                self.cal_note.set(f"Saved screenshot and display metadata to {output}")
+
+            def start_capture():
+                threading.Thread(target=capture,daemon=True,name="passive-capture").start()
+                finish()
+
+            self.root.after(5000,start_capture)
+
+        self.edit_fields(self.root,"Capture one Roblox client frame",[
+            ("label","Evidence label","loadout-idle",SAMPLES),
+            ("mode","Observed display mode","windowed",("windowed","fullscreen")),
+            ("language","Observed UI language","en",()), ("scale","Observed UI scale (%)","100",()),
         ],apply)
 
     def compare_calibration(self):

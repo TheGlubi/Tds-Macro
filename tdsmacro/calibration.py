@@ -111,6 +111,7 @@ class Binding:
     points: dict
     regions: dict
     controls: dict
+    tower_transactions: object = None
 
     @classmethod
     def load(cls, path):
@@ -144,8 +145,22 @@ class Binding:
         if not isinstance(controls, dict) or any(not identifier(key) or not isinstance(name, str) or name not in points
                                                   for key,name in controls.items()):
             raise ValueError("Controls must bind semantic names to named points.")
+        from .tower_workflow import TowerWorkflow
+        workflow = None
+        requested = bindings.get("tower_workflow")
+        if requested is not None:
+            if not isinstance(requested,dict):
+                raise ValueError("Tower workflow must bind loadout and path control maps.")
+            maps = (requested.get("loadout",{}),requested.get("paths",{}))
+            for mapping in maps:
+                if (not isinstance(mapping,dict) or any(not key or not isinstance(value,str) or value not in controls
+                                                        for key,value in mapping.items())):
+                    raise ValueError("Tower workflow names must reference calibrated controls.")
+            if not maps[0] or "upgrade" not in controls:
+                raise ValueError("Tower workflow needs a loadout mapping and a calibrated upgrade control.")
+            workflow = TowerWorkflow(*maps)
         return cls(bindings["id"], viewport, reference, anchors, templates,
-                   points, regions, {key: points[name] for key,name in controls.items()})
+                   points, regions, {key: points[name] for key,name in controls.items()}, workflow)
 
     def observe(self, frame, viewport, *, now=None):
         """Reject mismatched geometry and missing or mismatched landmark evidence."""
@@ -169,7 +184,8 @@ class Binding:
             return read_observation(frame, readings)
 
         return replace(interface, calibration=self.id, placements=self.points,
-                       controls=self.controls, observe=observe, dispatch_allowed=False)
+                       controls=self.controls, observe=observe, dispatch_allowed=False,
+                       tower_transactions=self.tower_transactions or interface.tower_transactions)
 
 
 class SemanticDecoder:

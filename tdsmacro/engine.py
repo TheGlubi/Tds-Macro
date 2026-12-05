@@ -58,6 +58,7 @@ class Pending:
     wave: int | None = None
     wave_scoped: bool = False
     retryable: bool = False
+    invalid: object = None
 
 
 class Engine:
@@ -95,6 +96,7 @@ class Engine:
         self.pending = None
         self.match_time = None
         self.completed = set()
+        self.transaction = None
         self.skipped_actions = set()
         self.rule_after = {}
         self.rotation_after = {}
@@ -116,6 +118,7 @@ class Engine:
             return
         self.arbiter.stop()
         self.done = True
+        self.transaction = None
         self.state, self.note = reason, note
         if self.pending:
             self.record(self.pending.name, "uncertain", observation, reason=note)
@@ -141,6 +144,9 @@ class Engine:
     def accept_state(self, observation, now):
         state = observation.state
         if state is None:
+            if self.transaction:
+                self.stop("Screen became unknown during a multi-step action.", "BlockedUnknown", observation)
+                return False
             self.candidate = None
             self.unknown_since = now if self.unknown_since is None else self.unknown_since
             self.note = "Screen unknown. Waiting without input."
@@ -161,6 +167,8 @@ class Engine:
                 self.stop(f"Unexpected screen transition from {self.current} to {state}.", "Faulted", observation)
                 return False
             previous = self.current
+            if previous == "InMatch":
+                self.transaction = None
             self.current, self.state_since = state, now
             if previous == "InMatch" and state != "InMatch" and self.pending:
                 self.record(self.pending.name, "uncertain", observation, reason="Match screen ended before confirmation")
@@ -206,7 +214,9 @@ class Engine:
             return
         if self.pending:
             task = self.pending
-            if observation.frame.id > task.frame_id and task.verify(observation):
+            if task.invalid and task.invalid(observation):
+                self.stop(f"Contradictory evidence during {task.name}.", "Faulted", observation)
+            elif observation.frame.id > task.frame_id and task.verify(observation):
                 self.pending = None
                 self.record(task.name, "confirmed", observation)
                 task.commit()
@@ -230,12 +240,12 @@ class Engine:
             self.route(observation, now)
 
     def submit(self, observation, name, point, check, commit=lambda: None, *,
-               seconds=2, wave_scoped=False, retryable=False):
+               seconds=2, wave_scoped=False, retryable=False, move=False, invalid=None):
         if self.arbiter.cancelled():
             return False
         if self.input_blocked_since is None:
             self.record(name, "planned", observation, point=point)
-        if not self.arbiter.send(self.generation, observation.frame, point):
+        if not self.arbiter.send(self.generation, observation.frame, point, move=move):
             if self.arbiter.cancelled():
                 self.record(name, "cancelled", observation, point=point)
                 return False
@@ -248,7 +258,7 @@ class Engine:
             return False
         self.input_blocked_since = None
         self.pending = Pending(name, self.clock()+seconds, observation.frame.id, check, commit,
-                               observation.get("wave"), wave_scoped, retryable)
+                               observation.get("wave"), wave_scoped, retryable, invalid)
         self.record(name, "sent", observation, point=point)
         self.note = f"Verifying {name}."
         return True
@@ -311,6 +321,18 @@ class Engine:
         return getattr(self, "aligned_generation", None) == self.generation
 
     def schedule(self, obs, now):
+        if self.transaction:
+            task, recurring, deadline = self.transaction
+            if now >= deadline:
+                self.stop(f"Multi-step action {task['id']} did not complete.", "Faulted", obs)
+                return
+            if not self.evaluate(task, obs, now, recurring=recurring):
+                flow = self.interface.tower_transactions
+                if flow and task["kind"] == "place" and obs.get("placement_mode") is not False:
+                    self.stop(f"Placement evidence changed during {task['id']}.", "Faulted", obs)
+                else:
+                    self.transaction = None
+            return
         wave = obs.get("wave")
         if wave is None:
             self.required_unknown("wave", now, obs)
@@ -345,10 +367,14 @@ class Engine:
 
     def evaluate(self, task, obs, now, recurring=False):
         name, kind, target = task["id"], task["kind"], task.get("target")
-        params = task["params"]
         rotation = task.get("rotation")
+        once = task.get("once", False)
+        if name in self.completed:
+            return False
         lookup = lambda key: self.value_for(obs, task, key)
         wave = obs.get("wave")
+        if type(wave) is not int:
+            return False
         if not task.get("earliest", 1) <= wave <= task.get("latest", 40):
             if not recurring and wave > task.get("latest", 40):
                 if task["late"] == "skip":
@@ -384,7 +410,8 @@ class Engine:
             return False
 
         def commit():
-            if recurring:
+            self.transaction = None
+            if recurring and not once:
                 current = self.clock()
                 self.rule_after[name] = current + task["cooldown_ms"]/1000
                 if rotation:
@@ -395,7 +422,11 @@ class Engine:
             if kind == "consumable":
                 self.consumables[target] = self.consumables.get(target, 0)+1
 
-        return self.action(task, obs, commit, recurring)
+        self.intermediate = False
+        performed = self.action(task, obs, commit, recurring and not once)
+        if performed and self.intermediate and self.transaction is None:
+            self.transaction = (task, recurring, now + max(8, 4*task["timeout_ms"]/1000))
+        return performed
 
     def action(self, task, obs, commit, recurring):
         name, kind, target = task["id"], task["kind"], task.get("target")
@@ -405,6 +436,8 @@ class Engine:
         selected = obs.get("selected")
         value = params.get("value")
         target_level = params.get("level")
+        if self.interface.tower_transactions and kind in ("place", "select", "upgrade"):
+            return self.bound_tower_action(task, obs, commit)
         if kind == "upgrade" and target_level == "max":
             target_level = obs.get(f"max_level_{slot}")
             if type(target_level) is not int or target_level < 1:
@@ -473,15 +506,23 @@ class Engine:
         elif kind == "track":
             if not level:
                 return False
-            if selected != slot:
-                return self.select(slot, obs, name)
-            button, mandatory = "track", exact_state("track", value)
-            modes = self.interface.track_order
-            track = obs.get("track")
-            if track in modes and track != value and modes[(modes.index(track)+1) % len(modes)] != value:
+            def observed_track(frame):
+                return self.value_for(frame, task, "track")
+            track = observed_track(obs)
+            button, mandatory = "track", lambda fresh: observed_track(fresh) == value
+            if track != value:
+                if selected != slot:
+                    return self.select(slot, obs, name)
+                modes = self.interface.track_order
+                if track not in modes or value not in modes:
+                    self.required_unknown(f"{name} track", self.clock(), obs)
+                    return False
                 next_track = modes[(modes.index(track)+1) % len(modes)]
-                return self.send_action(task, obs, button, None, exact_state("track", next_track),
-                                        lambda: None, interim=True)
+                if next_track != value:
+                    return self.send_action(task, obs, button, None,
+                                            lambda fresh: fresh.get("selected") == slot and observed_track(fresh) == next_track,
+                                            lambda: None, interim=True)
+                mandatory = lambda fresh: fresh.get("selected") == slot and observed_track(fresh) == value
         elif kind == "skip":
             button, mandatory = "skip", exact_state("skipped", obs.get("wave"))
             if mandatory(obs):
@@ -519,13 +560,45 @@ class Engine:
             return False
         return self.send_action(task, obs, button, point, verifier, follow)
 
-    def affordable(self, obs, key, name):
+    def bound_tower_action(self, task, obs, commit):
+        tower = self.profile["towers"][task["target"]]
+        point = self.interface.placements[tower["placement"]]
+        plan = self.interface.tower_transactions.plan(task, tower, point, obs)
+        name = task["id"]
+
+        def outcome(fresh):
+            return predicate(task["verify"], lambda key: self.value_for(fresh, task, key)) is True
+
+        if plan is True and outcome(obs):
+            self.record(name,"confirmed",obs,reason="Desired tower state already verified")
+            commit()
+            return True
+        if isinstance(plan,str) or plan is True:
+            self.required_unknown(f"{name}: {plan if isinstance(plan,str) else 'outcome'}",self.clock(),obs)
+            return False
+        if plan.price is not None and not self.affordable(obs, None, name, quoted=plan.price):
+            return False
+        if plan.control is not None and (plan.control not in self.interface.controls or plan.control not in obs.buttons):
+            self.required_unknown(f"{name}: {plan.control}",self.clock(),obs)
+            return False
+        destination = plan.point if plan.control is None else self.interface.controls[plan.control]
+
+        def verified(fresh):
+            return fresh.state == "InMatch" and plan.verify(fresh) and (plan.intermediate or outcome(fresh))
+
+        sent = self.submit(obs,f"{name}: {plan.label}" if plan.intermediate else name,destination,verified,
+                           (lambda: None) if plan.intermediate else commit,seconds=task["timeout_ms"]/1000,
+                           move=plan.move,invalid=plan.invalid)
+        self.intermediate = sent and plan.intermediate
+        return sent
+
+    def affordable(self, obs, key, name, *, quoted=None):
         cash = obs.get("cash")
         if isinstance(cash, NumberRange):
             cash = cash.lower
         if type(cash) is not int:
             cash = None
-        quoted_cost = obs.get(f"cost_{key}")
+        quoted_cost = quoted if quoted is not None else obs.get(f"cost_{key}")
         cost = quoted_cost if type(quoted_cost) is int and quoted_cost >= 0 else self.interface.costs.get(key)
         if cost is None:
             self.required_unknown(f"{name} cost", self.clock(), obs)
@@ -538,7 +611,10 @@ class Engine:
         return cash is not None and cash >= cost
 
     def select(self, slot, obs, name):
-        return self.submit(obs, f"{name}: select {slot}", self.interface.placements[slot], lambda fresh: fresh.get("selected") == slot)
+        sent = self.submit(obs, f"{name}: select {slot}", self.interface.placements[slot],
+                           lambda fresh: fresh.state == "InMatch" and fresh.get("selected") == slot)
+        self.intermediate = sent
+        return sent
 
     def send_action(self, task, obs, button, point, verify, commit, interim=False):
         name, kind = task["id"], task["kind"]
@@ -550,6 +626,7 @@ class Engine:
                        seconds=task["timeout_ms"]/1000, wave_scoped=kind == "skip"):
             if kind == "skip":
                 self.skip_waves.add(obs.get("wave"))
+            self.intermediate = interim
             return True
         return False
 
@@ -564,6 +641,7 @@ class Worker(threading.Thread):
     def __init__(self, engine, desktop, *, listener=native_listener):
         super().__init__(daemon=True, name="strategy-worker")
         self.engine, self.desktop, self.listener = engine, desktop, listener
+        self.capture_health = (-1, None)
         self.arbiter = engine.arbiter
         self.arbiter.listener_required = True
         self.arbiter.listener_ready.clear()
@@ -610,6 +688,7 @@ class Worker(threading.Thread):
                 if frame is None:
                     error = "Desktop target closed."
                     break
+                self.capture_health = (frame.id, frame.timestamp)
                 self.engine.step(self.engine.interface.observe(frame))
                 self.arbiter.stopped.wait(.07)
         except Exception as caught:

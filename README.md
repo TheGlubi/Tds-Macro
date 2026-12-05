@@ -47,3 +47,5 @@ Local data is stored in `%LOCALAPPDATA%\TDS Macro` on Windows and `$XDG_DATA_HOM
 - [Continuation acceptance matrix](docs/continuation.md)
 - [Windows validation procedure](docs/windows-validation.md)
 - [Baseline acceptance evidence](docs/acceptance.md)
+
+- [Passive Windows TDS capture and missing evidence checklist](docs/tds-capture.md)

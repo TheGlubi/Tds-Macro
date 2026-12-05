@@ -118,13 +118,18 @@ class Windows:
         events = (Input * len(flags))(*(Input(0, Mouse(flags=value)) for value in flags))
         return send(len(events), events, C.sizeof(Input))
 
-    def click(self, target, point, stopped):
+    def move(self, target, point, stopped):
         x, y = point
-        if self.user.GetAsyncKeyState(0x01) & 0x8000 or not self.safe(target) or not self.user.SetCursorPos(x, y):
+        if stopped() or self.user.GetAsyncKeyState(0x01) & 0x8000 or not self.safe(target) or not self.user.SetCursorPos(x, y):
             return False
         hwnd = self.user.WindowFromPoint(W.POINT(x, y))
         if (not hwnd or self.user.GetAncestor(hwnd, 2) != self.user.GetAncestor(target.handle, 2)
                 or not self.safe(target) or stopped()):
+            return False
+        return True
+
+    def click(self, target, point, stopped):
+        if not self.move(target, point, stopped) or stopped():
             return False
         return self.button.submitted(self.send_mouse(2, 4))
 
@@ -221,13 +226,18 @@ class X11:
             current = child
         return False
 
-    def click(self, target, point, stopped):
+    def move(self, target, point, stopped):
         _, mask = self.pointer_info(self.root)
-        if mask & (1 << 8) or not self.safe(target):
+        if stopped() or mask & (1 << 8) or not self.safe(target):
             return False
         self.test.XTestFakeMotionEvent(self.display, -1, *point, 0)
         self.x.XSync(self.display, 0)
         if not self.pointer_over(target) or not self.safe(target) or stopped():
+            return False
+        return True
+
+    def click(self, target, point, stopped):
+        if not self.move(target,point,stopped) or stopped():
             return False
         self.button.held = bool(self.test.XTestFakeButtonEvent(self.display, 1, 1, 0))
         if not self.button.held:
@@ -266,12 +276,18 @@ class Desktop:
         return Frame(self.frame_id, stamp, image, target.bounds)
 
     def click(self, frame, point, stopped):
+        return self.pointer_input(self.native.click, frame, point, stopped)
+
+    def move(self, frame, point, stopped):
+        return self.pointer_input(self.native.move, frame, point, stopped)
+
+    def pointer_input(self, operation, frame, point, stopped):
         target = self.target()
         x, y = point
-        if (target is None or frame.bounds != target.bounds or time.monotonic()-frame.timestamp > .35
+        if (target is None or frame.bounds != target.bounds or not 0 <= time.monotonic()-frame.timestamp <= .35
                 or not 0 <= x < frame.image.width or not 0 <= y < frame.image.height or stopped()):
             return False
-        return self.native.click(target, (target.bounds[0]+x, target.bounds[1]+y), stopped)
+        return operation(target, (target.bounds[0]+x, target.bounds[1]+y), stopped)
 
     def cleanup(self):
         self.native.cleanup()
@@ -324,8 +340,11 @@ class InputArbiter:
             self.backend_closed = True
             desktop.close()
 
-    def send(self, generation, frame, point):
+    def send(self, generation, frame, point, *, move=False):
         with self.lock:
             if not self.is_mock or not self.interface_allowed or generation != self.generation or self.cancelled():
                 return False
+            if move:
+                mover = getattr(self.backend, "move", None)
+                return bool(mover and mover(frame, point, self.cancelled))
             return self.backend.click(frame, point, self.cancelled)

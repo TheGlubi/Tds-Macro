@@ -3113,6 +3113,7 @@
       "retry": "observe",
       "late": "stop",
       "priority": 100,
+      "once": true,
       "cooldown_ms": 0
     },
     {

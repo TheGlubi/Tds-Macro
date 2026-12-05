@@ -23,6 +23,7 @@ class Interface:
     track_order: tuple[str, ...]
     setup_observed: Mapping | None = None
     dispatch_allowed: bool = False
+    tower_transactions: object | None = None
 
     def setup_errors(self, profile):
         if profile["setup"]["calibration"] != self.calibration:

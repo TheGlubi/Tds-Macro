@@ -202,6 +202,8 @@ def validate(data, *, executable=False, calibration=None):
                     and not (item.get("cooldown_ms") is None and unresolved_item))
             ):
                 errors.append(f"{name}: recurring rules require priority and cooldown.")
+            if "once" in item and (collection != "rules" or type(item["once"]) is not bool):
+                errors.append(f"{name}: once is a boolean for rules.")
             if executable and item.get("review") == "required":
                 errors.append(f"{name}: recording requires review.")
             if item.get("rotation") is not None and (

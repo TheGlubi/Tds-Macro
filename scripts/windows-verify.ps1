@@ -15,8 +15,14 @@ try {
     Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber, OSArchitecture |
         ConvertTo-Json | Set-Content (Join-Path $ReportDirectory 'windows.json')
     function Run-Check($Name, $Arguments) {
-        & $Python @Arguments | Tee-Object -FilePath (Join-Path $ReportDirectory "$Name.txt")
-        if ($LASTEXITCODE -ne 0) { throw "$Name failed ($LASTEXITCODE)." }
+        $Log = Join-Path $ReportDirectory "$Name.txt"
+        & $Python 'scripts/verify-command.py' $Log @Arguments
+        $Status = $LASTEXITCODE
+        if (Test-Path $Log) { Get-Content -Encoding UTF8 $Log }
+        if ($Status -ne 0) {
+            Write-Host "$Name failed ($Status). See $Log."
+            exit $Status
+        }
     }
     Run-Check 'unit' @('-m','unittest','discover','-s','tests','-v')
     Run-Check 'desktop' @('scripts/desktop-smoke.py','--screenshots',(Join-Path $ReportDirectory 'screenshots'))
