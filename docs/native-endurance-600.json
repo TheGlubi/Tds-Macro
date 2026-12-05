@@ -1,0 +1,130 @@
+{
+  "target_seconds": 600,
+  "complete": true,
+  "samples": [
+    {
+      "elapsed_seconds": 0.3,
+      "state": "Preconditions",
+      "rss_kib": 45912,
+      "fds": 9,
+      "threads": 3,
+      "wins": 0,
+      "losses": 0,
+      "interruptions": 0,
+      "retained_frames": 0
+    },
+    {
+      "elapsed_seconds": 60.1,
+      "state": "InMatch",
+      "rss_kib": 65556,
+      "fds": 9,
+      "threads": 3,
+      "wins": 3,
+      "losses": 0,
+      "interruptions": 1,
+      "retained_frames": 4
+    },
+    {
+      "elapsed_seconds": 120.1,
+      "state": "InMatch",
+      "rss_kib": 65624,
+      "fds": 9,
+      "threads": 3,
+      "wins": 6,
+      "losses": 1,
+      "interruptions": 1,
+      "retained_frames": 8
+    },
+    {
+      "elapsed_seconds": 180.0,
+      "state": "InMatch",
+      "rss_kib": 65680,
+      "fds": 9,
+      "threads": 3,
+      "wins": 10,
+      "losses": 1,
+      "interruptions": 2,
+      "retained_frames": 13
+    },
+    {
+      "elapsed_seconds": 240.1,
+      "state": "Loading",
+      "rss_kib": 54908,
+      "fds": 9,
+      "threads": 3,
+      "wins": 14,
+      "losses": 1,
+      "interruptions": 2,
+      "retained_frames": 17
+    },
+    {
+      "elapsed_seconds": 300.0,
+      "state": "InMatch",
+      "rss_kib": 56432,
+      "fds": 9,
+      "threads": 3,
+      "wins": 16,
+      "losses": 2,
+      "interruptions": 3,
+      "retained_frames": 21
+    },
+    {
+      "elapsed_seconds": 360.1,
+      "state": "InMatch",
+      "rss_kib": 56436,
+      "fds": 9,
+      "threads": 3,
+      "wins": 19,
+      "losses": 3,
+      "interruptions": 3,
+      "retained_frames": 25
+    },
+    {
+      "elapsed_seconds": 420.1,
+      "state": "InMatch",
+      "rss_kib": 56444,
+      "fds": 9,
+      "threads": 3,
+      "wins": 23,
+      "losses": 3,
+      "interruptions": 4,
+      "retained_frames": 30
+    },
+    {
+      "elapsed_seconds": 480.1,
+      "state": "InMatch",
+      "rss_kib": 67232,
+      "fds": 9,
+      "threads": 3,
+      "wins": 27,
+      "losses": 3,
+      "interruptions": 4,
+      "retained_frames": 30
+    },
+    {
+      "elapsed_seconds": 540.0,
+      "state": "Reconnecting",
+      "rss_kib": 68700,
+      "fds": 9,
+      "threads": 3,
+      "wins": 30,
+      "losses": 4,
+      "interruptions": 5,
+      "retained_frames": 30
+    },
+    {
+      "elapsed_seconds": 600.1,
+      "state": "InMatch",
+      "rss_kib": 57924,
+      "fds": 9,
+      "threads": 3,
+      "wins": 32,
+      "losses": 5,
+      "interruptions": 5,
+      "retained_frames": 30
+    }
+  ],
+  "last_status": "Verifying red-track: select C.",
+  "tested_commit": "9675b1b8bc0da0970fc2e042ad5c1c5064d24780",
+  "platform": "Linux X11 dedicated display with native capture and input"
+}
