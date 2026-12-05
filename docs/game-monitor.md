@@ -26,3 +26,25 @@ Each field uses its own font and crop. A digit verified in one field cannot supp
 | Identity and availability | Operator heading, panel marker and enabled/disabled card appearance | Selected panels and card layouts for Shotgunner, Commander, DJ Booth and Juggernaut. Collect maxed and path-choice states for any tower where they occur. |
 
 The Wave label, `--` and `3 / 40` masks come from the previously supplied screenshots. Only the UI masks ship with the package. The originals and your batch crops stay out of GitHub and Windows CI.
+
+## Measure recognition against a private recording
+
+Keep the original PNG/JSON pairs and hand-written labels outside the checkout. Reserve validation frames before extracting any reference masks. Prefer different portions of the match over near-identical neighboring frames. Manually read the validation crops and save the expected values in a separate local JSON file:
+
+```json
+{
+  "reference": ["sample-0001", "sample-0002"],
+  "validation": {
+    "sample-0010": {"wave": 3, "cash": 578, "tower": "Operator", "level": 2, "quote": 1250, "card": "disabled", "cash_covers_quote": false}
+  }
+}
+```
+
+These numbers illustrate the format. Include a field only if you reviewed it. Use `null` when the field should be unknown. Mark a readable value even when the app fails to recognize it. From the project or extracted package directory, run the following PowerShell command with your local paths:
+
+```powershell
+$env:PYTHONPATH = "."
+.\python\python.exe scripts/evaluate-game-monitor.py "C:\private\evidence" "C:\private\manual-labels.json"
+```
+
+The report contains only aggregate field counts. Accuracy when reported measures correct readings among emitted values. Accuracy on readable samples also counts abstentions as misses. The unknown rate includes both correct rejections and missed readable values. Keep overlays out of any derived masks and share aggregate counts without the source images or individual labels.
