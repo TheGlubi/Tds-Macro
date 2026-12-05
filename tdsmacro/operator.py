@@ -88,6 +88,13 @@ class OperatorInspection:
         return {**asdict(self), "dispatch_allowed": False}
 
 
+@dataclass(frozen=True)
+class PanelReference:
+    name: str
+    regions: dict[str, tuple[int, int, int, int]]
+    anchors: dict[str, set]
+
+
 def white(pixel):
     return min(pixel) > 183 and max(pixel)-min(pixel) < 30
 
@@ -126,26 +133,39 @@ def normalize(points):
     return {(x-x0,y-y0) for x,y in points}
 
 
+def decode_mask(rows):
+    return {(x,y) for y,row in enumerate(rows) for x,pixel in enumerate(row) if pixel == "1"}
+
+
 @lru_cache(maxsize=1)
 def reference_masks():
-    def decode(rows):
-        return {(x,y) for y,row in enumerate(rows) for x,pixel in enumerate(row) if pixel == "1"}
     asset = read_json(ASSETS/"masks.json")
-    anchors = {name:decode(rows) for name,rows in asset["anchors"].items()}
-    glyphs = {name:{symbol:[decode(rows) for rows in variants] for symbol,variants in alphabet.items()}
+    anchors = {name:decode_mask(rows) for name,rows in asset["anchors"].items()}
+    glyphs = {name:{symbol:[decode_mask(rows) for rows in variants] for symbol,variants in alphabet.items()}
               for name,alphabet in asset["glyphs"].items()}
     return anchors, glyphs
 
 
-def read_number(image, field, glyphs):
-    region = REGIONS[field]
-    crop = image.crop(region)
+def match_glyph(points, alphabet):
+    glyph = normalize(points)
+    ranked = sorted(((max(dice(glyph, variant) for variant in variants), char)
+                     for char, variants in alphabet.items()), reverse=True)
+    if not ranked:
+        return None, 0.0
+    score, char = ranked[0]
+    if score < .96 or (len(ranked) > 1 and score-ranked[1][0] < .08):
+        return None, score
+    return char, score
+
+
+def read_number(image, field, glyphs, region=None):
+    crop = image.crop(region or REGIONS[field]).convert("RGB")
     points = ink_points(crop, quote_ink if field == "quote" else white)
     spans = list(glyph_spans(points))
     if not spans:
         return None, 0.0, "No numeric ink in the reading region."
-    x_min, x_max = {"level":(79,81), "cash":(1536,1538), "quote":(108,113)}[field]
-    if not x_min <= spans[0][0]+region[0] <= x_max or spans[-1][1] >= crop.width-1:
+    x_min, x_max = {"level": (2, 4), "cash": (3, 5), "quote": (7, 12)}[field]
+    if not x_min <= spans[0][0] <= x_max or spans[-1][1] >= crop.width-1:
         return None, 0.0, "Unexpected start position or clipped numeric field."
     if any(right[0]-left[1] > (4 if field == "cash" else 5) for left,right in zip(spans,spans[1:])):
         return None, 0.0, "A gap interrupts the numeric field."
@@ -154,11 +174,8 @@ def read_number(image, field, glyphs):
 
     characters, quality = [], 1.0
     for _,_,group in spans:
-        glyph = normalize(group)
-        ranked = sorted(((max(dice(glyph,variant) for variant in variants),char)
-                         for char,variants in glyphs[field].items()), reverse=True)
-        score, char = ranked[0]
-        if score < .96 or (len(ranked) > 1 and score-ranked[1][0] < .08):
+        char, score = match_glyph(group, glyphs[field])
+        if char is None:
             return None, score, "A glyph is incomplete, ambiguous or outside the reference alphabet."
         characters.append(char)
         quality = min(quality, score)
@@ -172,13 +189,28 @@ def read_number(image, field, glyphs):
             return None, quality, "Unmatched outline after the last glyph."
     text = "".join(characters)
     if field == "level":
-        return (int(text),quality,"") if text in ("0","1","2") else (None,quality,"Unsupported displayed level.")
+        return (int(text),quality,"") if re.fullmatch(r"[0-9]", text) else (None,quality,"Unsupported displayed level.")
     if not re.fullmatch(r"\$(?:0|[1-9][0-9]{0,2}(?:,[0-9]{3})*)",text):
         return None,quality,"Incomplete currency or invalid comma grouping."
     return int(text[1:].replace(",","")),quality,""
 
 
-def inspect_operator(frame, viewport):
+def viewport_mismatches(frame, settings):
+    mismatches = [key for key in ("size", "dpi", "mode", "language", "ui_scale_percent")
+                  if getattr(settings, key) != getattr(SUPPORTED, key)]
+    left, top, right, bottom = frame.bounds
+    if frame.image.size != settings.size or (right-left, bottom-top) != settings.size:
+        mismatches.append("image/client geometry")
+    return mismatches
+
+
+@lru_cache(maxsize=1)
+def operator_reference():
+    anchors, _ = reference_masks()
+    return PanelReference("Operator", REGIONS, anchors)
+
+
+def inspect_panels(frame, viewport, panels):
     """Read passive facts. There is no game state, selected slot, or dispatch in this result."""
     image = frame.image
     fields = {}
@@ -187,19 +219,14 @@ def inspect_operator(frame, viewport):
         fields[name] = Evidence(Reading(value,frame.id,frame.timestamp,region,detector,quality),reason)
 
     specs = {
-        "operator": (REGIONS["heading"], "operator.heading.v1"),
-        "level": (REGIONS["level"], "operator.glyph.level.v1"),
-        "cash": (REGIONS["cash"], "operator.glyph.cash.v1"),
-        "quote": (REGIONS["quote"], "operator.glyph.quote.v1"),
-        "card": (REGIONS["card_top"], "operator.card.v1"),
-        "cash_covers_quote": ((0,0,0,0), "operator.arithmetic.v1"),
+        "tower": (REGIONS["heading"], "tds.heading.v1"),
+        "level": (REGIONS["level"], "tds.glyph.level.v1"),
+        "cash": (REGIONS["cash"], "tds.glyph.cash.v1"),
+        "quote": (REGIONS["quote"], "tds.glyph.quote.v1"),
+        "card": (REGIONS["card_top"], "tds.card.v1"),
+        "cash_covers_quote": ((0,0,0,0), "tds.arithmetic.v1"),
     }
-    settings = viewport.effective
-    mismatches = [key for key in ("size","dpi","mode","language","ui_scale_percent")
-                  if getattr(settings,key) != getattr(SUPPORTED,key)]
-    frame_size = (frame.bounds[2]-frame.bounds[0],frame.bounds[3]-frame.bounds[1])
-    if image.size != settings.size or frame_size != settings.size:
-        mismatches.append("image/client geometry")
+    mismatches = viewport_mismatches(frame, viewport.effective)
     if mismatches:
         reason = "Unsupported viewport: " + ", ".join(mismatches) + "."
         for name,(region,detector) in specs.items():
@@ -208,29 +235,35 @@ def inspect_operator(frame, viewport):
 
     anchors, glyphs = reference_masks()
 
-    def anchored(name, mask=white):
-        return dice(ink_points(image.crop(REGIONS[name]),mask),anchors[name])
+    def anchored(name, regions, references, mask=white):
+        return dice(ink_points(image.crop(regions[name]), mask), references[name])
 
-    operator_quality = min(anchored("heading"),anchored("panel_anchor"))
-    operator = operator_quality >= .96
-    put("operator","Operator" if operator else None,*specs["operator"],operator_quality,
-        "" if operator else "Operator heading and panel marker were not both verified.")
+    candidates = [(min(anchored("heading", panel.regions, panel.anchors),
+                       anchored("panel_anchor", panel.regions, panel.anchors)), panel) for panel in panels]
+    matches = [(score, panel) for score, panel in candidates if score >= .96]
+    selected = matches[0][1] if len(matches) == 1 else None
+    panel_quality = max((score for score, _ in candidates), default=0.0)
+    issue = "More than one tower panel matched." if matches else "No calibrated tower heading and panel marker matched."
+    regions = selected.regions if selected else REGIONS
+    put("tower", selected.name if selected else None, regions["heading"], specs["tower"][1], panel_quality,
+        "" if selected else issue)
 
-    cash_anchor = anchored("cash_anchor",note_green)
-    level_anchor = anchored("level_label")
+    cash_anchor = anchored("cash_anchor", REGIONS, anchors, note_green)
+    level_anchor = anchored("level_label", regions, selected.anchors) if selected else 0.0
     gates = {
         "cash": (cash_anchor >= .94, cash_anchor, "Cash icon did not match."),
-        "level": (operator and level_anchor >= .96, min(operator_quality,level_anchor), "Operator panel or Level label did not match."),
-        "quote": (operator, operator_quality, "Operator panel did not match."),
+        "level": (selected and level_anchor >= .96, min(panel_quality,level_anchor), "Tower panel or Level label did not match."),
+        "quote": (selected, panel_quality, "Tower panel did not match."),
     }
     for name,(verified,quality,reason) in gates.items():
+        region = REGIONS["cash"] if name == "cash" else regions[name]
         if verified:
-            value,score,issue = read_number(image,name,glyphs)
-            put(name,value,*specs[name],min(score,quality),issue)
+            value,score,issue = read_number(image, name, glyphs, region)
+            put(name,value,region,specs[name][1],min(score,quality),issue)
         else:
-            put(name,None,*specs[name],quality,reason)
+            put(name,None,region,specs[name][1],quality,reason)
 
-    swatches = [image.crop(REGIONS[key]).convert("RGB").get_flattened_data()
+    swatches = [image.crop(regions[key]).convert("RGB").get_flattened_data()
                 for key in ("card_top","card_bottom")]
     def fraction(predicate):
         return min(sum(predicate(pixel) for pixel in swatch)/len(swatch) for swatch in swatches)
@@ -239,16 +272,22 @@ def inspect_operator(frame, viewport):
     gray = fraction(lambda p: 85 <= min(p) <= 200 and max(p)-min(p) <= 10)
     light = [sum(sum(pixel) for pixel in swatch)/(3*len(swatch)) for swatch in swatches]
     card = None
-    if operator and light[0]-light[1] >= 16:
+    if selected and light[0]-light[1] >= 16:
         card = "enabled" if green >= .95 else "disabled" if gray >= .95 else None
-    put("card",card,*specs["card"],max(green,gray) if operator else 0.0,
-        "" if card else "Verified Operator panel and matching card-color swatches required.")
+    put("card",card,regions["card_top"],specs["card"][1],max(green,gray) if selected else 0.0,
+        "" if card else "A verified tower panel and matching card-color swatches are required.")
 
     cash, quote = (fields[name].reading for name in ("cash","quote"))
     known = cash.value is not None and quote.value is not None
     put("cash_covers_quote",cash.value >= quote.value if known else None,*specs["cash_covers_quote"],
         min(cash.quality,quote.quality) if known else 0.0,"" if known else "A verified balance and quote are required.")
     return OperatorInspection(viewport,fields,None)
+
+
+def inspect_operator(frame, viewport):
+    result = inspect_panels(frame, viewport, (operator_reference(),))
+    fields = {"operator" if name == "tower" else name: evidence for name, evidence in result.fields.items()}
+    return OperatorInspection(viewport, fields, result.rejection)
 
 
 def inspect_file(image_path, metadata_path=None, annotation_path=ANNOTATION):

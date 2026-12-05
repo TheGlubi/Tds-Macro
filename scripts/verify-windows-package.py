@@ -45,6 +45,7 @@ def check_resources(runtime):
     from PIL import Image, ImageFont
     from tdsmacro.operator import ANNOTATION, reference_masks
     from tdsmacro.profile import read_json
+    from tdsmacro.wave import wave_masks
 
     tcl = tk.Tcl()
     anchors, glyphs = reference_masks()
@@ -54,6 +55,9 @@ def check_resources(runtime):
         raise RuntimeError("Operator glyph resources are incomplete.")
     if read_json(ANNOTATION).get("effective_mode") != "fullscreen":
         raise RuntimeError("Operator viewport annotation is missing or unexpected.")
+    wave_label, wave_glyphs = wave_masks()
+    if not wave_label or not {"0", "3", "4", "/", "-"} <= wave_glyphs.keys():
+        raise RuntimeError("Game Monitor wave resources are incomplete.")
     with Image.open(BUNDLE / "tdsmacro" / "app-icon.png") as icon:
         icon.load()
     ImageFont.load_default().getbbox("TDS Macro")
@@ -133,7 +137,13 @@ def gui_start():
             root.update()
             if not root.winfo_viewable() or photo.width() != 2 or app.current != "Dashboard":
                 raise RuntimeError("The dashboard and its Tk image did not initialize.")
-            print("Tk created a visible Dashboard and a Pillow PhotoImage. No input checks were run.", flush=True)
+            app.show("Game Monitor")
+            root.update()
+            if (not app.pages["Game Monitor"].winfo_viewable()
+                    or len(app.monitor_fields) != 7
+                    or any(values[0].get() != "Unknown" for values in app.monitor_fields.values())):
+                raise RuntimeError("The Game Monitor did not open with seven cleared fields.")
+            print("Tk opened Dashboard and Game Monitor and created a Pillow PhotoImage. No input checks ran.", flush=True)
         finally:
             root.destroy()
 
@@ -176,6 +186,7 @@ def verify(report_dir):
                     return 1
             report["gui"] = {
                 "status": "passed" if gui.returncode == 0 else "failed", "exit_code": gui.returncode,
+                "checks": ["Dashboard", "Game Monitor idle page", "Pillow PhotoImage"],
             }
             if gui.returncode:
                 return gui.returncode

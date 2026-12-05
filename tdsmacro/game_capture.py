@@ -85,6 +85,9 @@ class WindowsCapture:
         finally:
             self.kernel.CloseHandle(handle)
 
+    def is_foreground(self, client):
+        return self.user.GetForegroundWindow() == client.handle and not self.user.IsIconic(client.handle)
+
     def foreground(self):
         window = self.user.GetForegroundWindow()
         if not window or self.user.IsIconic(window):
@@ -116,22 +119,28 @@ class WindowsCapture:
                       bounds == (left,top,right,bottom))
 
 
+def capture_visible(source, screenshot=capture_pixels, *, verify=None):
+    before = source.foreground()
+    if verify:
+        verify(before)
+    stamp = time.monotonic()
+    image = screenshot(before.rect)
+    after = source.foreground()
+    if before != after or image.size != before.size:
+        raise OSError("Focus, geometry or DPI changed during capture.")
+    if not any(lo != hi for lo, hi in image.getextrema()):
+        raise OSError("The client produced a blank screenshot.")
+    return before, stamp, image
+
+
 def capture_sample(directory, label, *, mode, language, scale, binding=None,
                    source=None, screenshot=capture_pixels):
     if label not in SAMPLES:
         raise ValueError("Select a named capture from the TDS evidence checklist.")
     if not identifier(language):
         raise ValueError("Use a short UI language code such as en.")
-    source = source or WindowsCapture()
-    before = source.foreground()
+    before, stamp, image = capture_visible(source or WindowsCapture(), screenshot)
     viewport = Viewport(before.size,before.dpi,mode,language,scale)
-    stamp = time.monotonic()
-    image = screenshot(before.rect)
-    after = source.foreground()
-    if before != after or image.size != before.size:
-        raise OSError("Focus, geometry or DPI changed during capture.")
-    if not any(lo != hi for lo,hi in image.convert("RGB").getextrema()):
-        raise OSError("The client produced a blank screenshot.")
     evidence = None
     if binding:
         verified = binding.observe(Frame(1,stamp,image,before.rect),viewport)

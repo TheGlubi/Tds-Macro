@@ -21,6 +21,7 @@ from PIL import Image, ImageDraw, ImageTk
 from .calibration import Binding, Template, Viewport, bounds_are_valid, inspect, restore_draft
 from .desktop import Desktop, InputArbiter, Target, capture_pixels, configure_dpi
 from .engine import Engine, Worker
+from .game_monitor import GameMonitor
 from .journal import Journal
 from .mock_interface import MOCK_INTERFACE
 from .mock import RangeWindow, SCENARIOS
@@ -30,7 +31,7 @@ from .visual import Frame, SIZE, recognize
 
 BACKGROUND, SURFACE, TEXT, MUTED, ACCENT = "#16181c", "#22262c", "#f2f3f5", "#aab0ba", "#e4a64b"
 HERE = Path(__file__).parent
-NAV = ("Dashboard", "Strategies", "Calibration", "History", "Settings")
+NAV = ("Dashboard", "Game Monitor", "Strategies", "Calibration", "History", "Settings")
 
 
 def data_dir():
@@ -85,6 +86,7 @@ class App:
         self.last_preview = None
         self.history_at = 0.0
         self.record_count = 0
+        self.game_monitor = None
         self.current = "Dashboard"
         self.edited = None
         self.autosave = None
@@ -167,12 +169,15 @@ class App:
         container.pack(fill="both", expand=True)
         self.pages = {name: ttk.Frame(container) for name in NAV}
         self.build_dashboard(self.pages["Dashboard"])
+        self.build_game_monitor(self.pages["Game Monitor"])
         self.build_editor(self.pages["Strategies"])
         self.build_calibration(self.pages["Calibration"])
         self.build_history(self.pages["History"])
         self.build_settings(self.pages["Settings"])
 
     def show(self, name):
+        if self.current == "Game Monitor" and name != self.current:
+            self.stop_game_monitor()
         for key, page in self.pages.items():
             page.pack_forget()
             self.nav[key].configure(style="Current.TButton" if key == name else "TButton")
@@ -180,6 +185,102 @@ class App:
         self.current = name
         if name == "History":
             self.refresh_history()
+
+    def build_game_monitor(self, page):
+        self.heading(page, "Game Monitor", "Start monitoring, then switch to Roblox and play manually. "
+                     "Use English, 100% in-game UI scale and 2560 × 1440 fullscreen at 100% Windows scaling.")
+        actions = ttk.Frame(page)
+        actions.pack(fill="x")
+        self.monitor_start = self.button(actions, "Start monitoring", self.start_game_monitor, primary=True)
+        self.monitor_stop = self.button(actions, "Stop", self.stop_game_monitor)
+        self.monitor_stop.state(["disabled"])
+        self.monitor_evidence = tk.BooleanVar(master=self.root)
+        self.monitor_collect = ttk.Checkbutton(actions, text="Save evidence crops for this match",
+                                               variable=self.monitor_evidence)
+        self.monitor_collect.pack(side="left", padx=(8, 0))
+        self.monitor_status = tk.StringVar(master=self.root, value="Monitor stopped.")
+        self.monitor_evidence_status = tk.StringVar(master=self.root)
+        ttk.Label(page, textvariable=self.monitor_status, style="Accent.TLabel", wraplength=840).pack(anchor="w", pady=(10, 3))
+        ttk.Label(page, textvariable=self.monitor_evidence_status, style="Muted.TLabel", wraplength=840).pack(anchor="w")
+
+        table = ttk.Frame(page)
+        table.pack(fill="x", pady=(14, 0))
+        self.monitor_fields = {}
+        for column, title in enumerate(("Reading", "Current value", "Match confidence", "Evidence")):
+            ttk.Label(table, text=title, style="Accent.TLabel").grid(row=0, column=column, sticky="w", padx=(0, 15), pady=(0, 5))
+        table.columnconfigure(3, weight=1)
+        for row, (name, title) in enumerate((
+            ("cash", "Cash"), ("wave", "Wave"), ("tower", "Selected tower"), ("level", "Displayed level"),
+            ("quote", "Next upgrade price"), ("card", "Upgrade availability"), ("cash_covers_quote", "Cash covers price"),
+        ), start=1):
+            ttk.Label(table, text=title).grid(row=row, column=0, sticky="nw", padx=(0, 15), pady=5)
+            values = tuple(tk.StringVar(master=self.root, value=value) for value in ("Unknown", "—", ""))
+            self.monitor_fields[name] = values
+            for column, variable in enumerate(values, start=1):
+                ttk.Label(table, textvariable=variable, wraplength=395 if column == 3 else 125,
+                          style="Muted.TLabel" if column == 3 else "TLabel").grid(
+                              row=row, column=column, sticky="nw", padx=(0, 15), pady=5)
+        ttk.Label(page, text="Readings clear when Roblox loses focus. Turn on evidence before playing to collect local UI crops.",
+                  style="Muted.TLabel", wraplength=840).pack(anchor="w", pady=(12, 0))
+        self.monitor_open = self.button(page, "Open evidence folder", self.open_monitor_evidence)
+        self.monitor_open.state(["disabled"])
+        if sys.platform != "win32":
+            self.monitor_start.state(["disabled"])
+            self.monitor_status.set("Passive Roblox capture requires Windows.")
+
+    def start_game_monitor(self):
+        if sys.platform != "win32" or (self.game_monitor and self.game_monitor.thread.is_alive()):
+            return
+        folder = self.directory / "game-monitor-evidence" if self.monitor_evidence.get() else None
+        self.game_monitor = GameMonitor(folder)
+        self.game_monitor.thread.start()
+        self.refresh_game_monitor()
+
+    def stop_game_monitor(self):
+        if self.game_monitor:
+            self.game_monitor.stop()
+            self.refresh_game_monitor()
+
+    def open_monitor_evidence(self):
+        batch = self.game_monitor.batch if self.game_monitor else None
+        if batch and batch.count and sys.platform == "win32":
+            try:
+                os.startfile(batch.folder)
+            except OSError as error:
+                self.monitor_evidence_status.set(str(error))
+
+    def refresh_game_monitor(self):
+        if not self.game_monitor:
+            return
+        monitor = self.game_monitor
+        alive = monitor.thread.is_alive()
+        active = alive and not monitor.stop_event.is_set()
+        self.monitor_start.state(["disabled"] if alive else ["!disabled"])
+        self.monitor_collect.state(["disabled"] if alive else ["!disabled"])
+        self.monitor_stop.state(["!disabled"] if active else ["disabled"])
+        view = monitor.view()
+        self.monitor_status.set(view.status)
+        batch = monitor.batch
+        if batch:
+            status = batch.status if active or batch.closed else f"{batch.count} evidence samples saved locally. {batch.folder}"
+        else:
+            status = "Evidence saving is off."
+        self.monitor_evidence_status.set(status)
+        self.monitor_open.state(["!disabled"] if batch and batch.count else ["disabled"])
+        for name, (value_text, confidence, reason) in self.monitor_fields.items():
+            evidence = view.fields.get(name) if view.fields else None
+            value = evidence.reading.value if evidence else None
+            if value is None:
+                display = "Unknown"
+            elif name in ("cash", "quote"):
+                display = f"${value:,}"
+            elif type(value) is bool:
+                display = "Yes" if value else "No"
+            else:
+                display = str(value).capitalize() if name == "card" else str(value)
+            value_text.set(display)
+            confidence.set(f"{evidence.reading.quality:.0%}" if value is not None else "—")
+            reason.set(evidence.reason if evidence else "")
 
     def build_dashboard(self, page):
         self.heading(page, "Session")
@@ -744,6 +845,7 @@ class App:
             self.engine.arbiter.stop()
 
     def close(self):
+        self.stop_game_monitor()
         self.stop()
         if self.worker:
             self.worker.join(.7)
@@ -752,6 +854,8 @@ class App:
         self.root.destroy()
 
     def poll(self):
+        if self.current == "Game Monitor":
+            self.refresh_game_monitor()
         self.update_target()
         running = self.children_changed()
         self.start_btn.configure(state="disabled" if running else "normal")

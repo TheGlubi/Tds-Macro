@@ -4,7 +4,7 @@ TDS Macro is a local desktop strategy editor and offline automation test applica
 
 ## Launch
 
-**Windows x64 portable build (Windows 11 target).** Download the [portable ZIP](releases/TDS-Macro-win-x64.zip). Extract the complete `TDS-Macro` folder from the ZIP and double-click **Start TDS Macro.cmd**. Python, Tk and Pillow are bundled. The ZIP was assembled and verified in Linux. Windows launch and Windows input still need execution on a Windows machine. For startup failures, run **Diagnose TDS Macro.cmd** from a terminal.
+**Windows x64 portable build (Windows 11 target).** Download the tested package from the latest successful [Windows package verification run](https://github.com/TheGlubi/Tds-Macro/actions/workflows/windows-package.yml). Extract the complete `TDS-Macro` folder from the inner ZIP and double-click **Start TDS Macro.cmd**. Python, Tk and Pillow are bundled. For startup failures, run **Diagnose TDS Macro.cmd** from a terminal.
 
 **From source.** Use Python 3.12 on Linux x86-64 with Tk and an X11 display, or Python 3.13 x64 with Tk on Windows.
 
@@ -25,6 +25,10 @@ On Windows, use `py -3.13 -m venv .venv`, then use `.venv\Scripts\python.exe` fo
 **Strategies** edits versioned JSON, shows actions in order, and supports import, export, duplication, reordering, undo/redo and autosave. **Record clicks** records only interactions within the offline range and proposes semantic drafts from before/after visual evidence. **Calibration** imports or captures a local screenshot and stores marked points or regions as a draft. **History** opens retained evidence and exports diagnostics locally.
 
 The bundled **Teehee v1 • Commander** profile is an editable source transcription. Its placement order, modifier names, abilities and actual game calibration need verification. Live input is disabled in the dispatcher and the package has no Roblox launch or input backend.
+
+## Monitor a manually played TDS match
+
+**Game Monitor** reads the focused Roblox client on Windows without sending input. It shows current HUD and tower readings, match confidence and capture status. Use the local batch collector to gather reference examples during one match. [Game Monitor setup and evidence instructions](docs/game-monitor.md)
 
 ## Verify and build
 
