@@ -1,5 +1,7 @@
 # Teehee passive strategy dry run
 
+[Dynamic camera registration, lifecycle evidence and hotkey sessions](dynamic-camera-and-lifecycle.md)
+
 Open **Game Monitor → Teehee dry run** and start monitoring on Windows, then return to Roblox and play manually. The dry run shows the next candidate from the bundled Teehee v1 Commander strategy, its wave window, conditions, dependencies, available evidence and reason for waiting. Recurring rules are evaluated in strategy priority order. The passive adapter has no input backend. Live dispatch remains disabled pending rules review.
 
 The reader passes the observed wave, cash, panel type, displayed level and price into the strategy's observation model. The displayed price belongs to the selected panel. It becomes relevant to an individual strategy tower only after slot identity is independently verified. A saved point is a viewport coordinate. Occupancy, selection, legal placement, the next upgrade level and upgrade path each require their own positive evidence. An unknown or obstructed observation supplies none of those facts.

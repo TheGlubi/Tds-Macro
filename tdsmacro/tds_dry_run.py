@@ -1,13 +1,14 @@
 """Read-only Teehee strategy evaluation from semantic TDS observations."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .engine import missing_dependencies, next_construction, ordered_rules, predicate, strategy_value, task_window
 from .interface import Interface
 from .profile import read_json, validate
+from .tds_lifecycle import Lifecycle
 from .tower_evidence import selected_tower, tower_at, valid_level
 from .tower_workflow import TowerStep, TowerWorkflow, valid_price
-from .visual import Observation
+from .visual import Observation, Reading
 
 
 TEEHEE_PATH = Path(__file__).with_name("profiles") / "teehee-v1-commander.json"
@@ -73,15 +74,17 @@ def conditions(condition, lookup):
 class DryRun:
     """Uses the engine's task order and evidence predicates without an input arbiter."""
 
-    def __init__(self, camera=None, *, camera_issue=None):
+    def __init__(self, camera=None, *, camera_issue=None, lifecycle_decoder=None, lifecycle_issue=None):
         self.profile = read_json(TEEHEE_PATH)
         if errors := validate(self.profile):
             raise ValueError("\n".join(errors))
         self.camera = camera
         self.camera_issue = camera_issue
+        self.lifecycle = Lifecycle(self.profile["setup"], lifecycle_decoder)
+        self.lifecycle_issue = lifecycle_issue
         self.interface = Interface(
             calibration=self.profile["setup"]["calibration"], setup={},
-            placements=camera.placements if camera else {}, controls={}, costs={}, routes={},
+            placements=getattr(camera, "placements", {}).copy(), controls={}, costs={}, routes={},
             transitions={}, observe=monitor_observation, shortcuts={}, flow_variants=lambda obs: None,
             ability_confirmation=lambda *args: False, track_order=(), tower_transactions=TowerWorkflow({}, {}),
         )
@@ -89,10 +92,30 @@ class DryRun:
 
     def observe(self, frame, fields, *, hud_only=False):
         obs = self.interface.observe(frame, fields)
+        lifecycle = self.lifecycle.observe(frame) if not hud_only else self.lifecycle.step(None)
+        screen = Requirement(f"Lifecycle · {lifecycle.state}", "Observed" if lifecycle.setup_verified else "Waiting",
+                             f"{lifecycle.proposal}. {self.lifecycle_issue or lifecycle.evidence}")
+        if lifecycle.state in ("Lobby", "Joining", "MapSelection", "VipSelection", "ModeAndModifiers",
+                               "Loading", "Results", "Reconnecting"):
+            if lifecycle.state in ("Lobby", "Results", "Reconnecting"):
+                self.completed.clear()
+            return DryRunReport(lifecycle.proposal, lifecycle.evidence, (screen,), observed_steps=len(self.completed))
+        if lifecycle.state == "InMatch":
+            for name, value in (("state", "InMatch"), ("setup_verified", lifecycle.setup_verified)):
+                obs.readings[name] = Reading(value, frame.id, frame.timestamp, (0, 0, 0, 0), "tds.lifecycle", 1.0)
         if hud_only:
             alignment = Requirement("Camera", "Missing", "This recording contains HUD and panel crops only.")
         elif self.camera is None:
             alignment = Requirement("Camera", "Missing", self.camera_issue or "Save a Cataclysm camera reference in Calibration.")
+        elif hasattr(self.camera, "register"):
+            registered = self.camera.register(frame)
+            self.interface.placements.clear()
+            self.interface.placements.update(registered.points)
+            if registered.points:
+                alignment = Requirement("Camera", "Observed", f"{len(registered.points)} marks registered · {len(registered.rejected)} withheld.")
+            else:
+                reason = next(iter(registered.rejected.values()), "Mark and register at least one strategy placement.")
+                alignment = Requirement("Camera", "Waiting", reason)
         else:
             scores = self.camera.compare(frame)
             if scores is None:
@@ -102,7 +125,15 @@ class DryRun:
             else:
                 missed = ", ".join(score.name for score in scores if not score.passed)
                 alignment = Requirement("Camera", "Waiting", f"Restore the manual camera view. Mismatch: {missed}.")
-        return self.preview(obs, alignment)
+        plan = self.preview(obs, alignment)
+        if lifecycle.state == "MatchReady":
+            return DryRunReport(lifecycle.proposal, alignment.detail, (screen, alignment))
+        return replace(plan, requirements=(screen, *plan.requirements))
+
+    def missing_client(self):
+        self.completed.clear()
+        report = self.lifecycle.missing_client()
+        return DryRunReport(report.proposal, report.evidence, (Requirement("Lifecycle", "Waiting", report.state),))
 
     def preview(self, obs, alignment):
         phase = obs.state

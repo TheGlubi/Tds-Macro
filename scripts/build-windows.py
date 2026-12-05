@@ -21,6 +21,16 @@ PILLOW = (
     "pillow-13.0.0-cp313-cp313-win_amd64.whl",
     "9dda0788a9932776a75d8bcc020076edc308ce2508b51f6739a45e3158b3fc42",
 )
+VISION = {
+    "numpy": (
+        "https://files.pythonhosted.org/packages/57/fb/48649b4971cde70d817cf97a2a2fdc0b4d8308569f1dd2f2611959d2e0cf/numpy-2.4.4-cp313-cp313-win_amd64.whl",
+        "5c70f1cc1c4efbe316a572e2d8b9b9cc44e89b95f79ca3331553fbb63716e2bf",
+    ),
+    "opencv": (
+        "https://files.pythonhosted.org/packages/4a/90/b338326131ccb2aaa3c2c85d00f41822c0050139a4bfe723cfd95455bd2d/opencv_python_headless-4.13.0.92-cp37-abi3-win_amd64.whl",
+        "77a82fe35ddcec0f62c15f2ba8a12ecc2ed4207c17b0902c7a3151ae29f37fb6",
+    ),
+}
 
 
 def verified(path, artifact, cache):
@@ -53,6 +63,11 @@ def package(output, runtime, wheel):
         library.mkdir(exist_ok=True)
         with ZipFile(pillow) as source:
             source.extractall(library)
+        for name, artifact in VISION.items():
+            dependency = work / f"{name}.whl"
+            verified(dependency, artifact, None)
+            with ZipFile(dependency) as source:
+                source.extractall(library)
         # Keep the runtime's own and wheel's third-party notices with the bundle.
         shutil.copytree(ROOT/"tdsmacro", bundle/"tdsmacro", ignore=shutil.ignore_patterns("__pycache__"))
         for folder in ("docs", "scripts", "tests"):

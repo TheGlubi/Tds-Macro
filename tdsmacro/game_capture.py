@@ -89,6 +89,10 @@ class WindowsCapture:
     def is_foreground(self, client):
         return self.user.GetForegroundWindow() == client.handle and not self.user.IsIconic(client.handle)
 
+    def still_exists(self, client):
+        pid = W.DWORD()
+        return bool(self.user.GetWindowThreadProcessId(client.handle, C.byref(pid)) and pid.value == client.process_id)
+
     def foreground(self):
         window = self.user.GetForegroundWindow()
         if not window or self.user.IsIconic(window):
@@ -135,7 +139,7 @@ def capture_visible(source, screenshot=capture_pixels, *, verify=None):
 
 
 def capture_sample(directory, label, *, mode, language, scale, binding=None,
-                   source=None, screenshot=capture_pixels):
+                   source=None, screenshot=capture_pixels, sequence=None):
     if label not in SAMPLES:
         raise ValueError("Select a named capture from the TDS evidence checklist.")
     if not identifier(language):
@@ -149,7 +153,7 @@ def capture_sample(directory, label, *, mode, language, scale, binding=None,
             evidence = {name:{"matched":reading.value,"similarity":reading.quality}
                         for name,reading in verified.items()}
 
-    folder = directory / f"{label}-{uuid4().hex[:12]}"
+    folder = directory / (f"{sequence:03d}-{label}" if sequence else f"{label}-{uuid4().hex[:12]}")
     folder.mkdir(parents=True)
     image.save(folder/"client.png")
     write_json(folder/"capture.json",{
@@ -160,6 +164,7 @@ def capture_sample(directory, label, *, mode, language, scale, binding=None,
         "client_fills_monitor":before.fills_monitor,
         "declared_settings":["mode","language","ui_scale_percent"],
         "binding":binding.id if binding else None,"binding_evidence":evidence,
+        "sequence":sequence,
     })
     return folder
 

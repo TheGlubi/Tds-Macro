@@ -32,7 +32,7 @@ def verify_interpreter():
 def check_resources(runtime):
     sys.path.insert(0, str(BUNDLE))
     for name, root in (
-        ("tdsmacro.app", BUNDLE), ("tdsmacro.operator", BUNDLE),
+        ("tdsmacro.app", BUNDLE), ("tdsmacro.operator", BUNDLE), ("cv2", runtime), ("numpy", runtime),
         ("tkinter", runtime), ("_tkinter", runtime),
         ("PIL.Image", runtime), ("PIL.ImageTk", runtime),
         ("PIL._imaging", runtime), ("PIL._imagingtk", runtime),
@@ -155,7 +155,13 @@ def gui_start():
             if not camera.canvas.winfo_viewable() or "placements 0/30" not in camera.count.get():
                 raise RuntimeError("The Cataclysm calibration editor did not open.")
             camera.dialog.destroy()
-            print("Tk opened Dashboard, Game Monitor, Teehee dry run and Cataclysm calibration. No input checks ran.", flush=True)
+            dynamic = CameraEditor(app, app.dynamic_path, dynamic=True)
+            app.evidence_session_dialog()
+            root.update()
+            if not dynamic.canvas.winfo_viewable() or not app.evidence_view.dialog.winfo_viewable():
+                raise RuntimeError("The dynamic camera editor or evidence session did not open.")
+            dynamic.dialog.destroy()
+            print("Tk opened the monitor, dry run, camera editors and evidence-session controls.", flush=True)
         finally:
             root.destroy()
 
@@ -199,7 +205,7 @@ def verify(report_dir):
             report["gui"] = {
                 "status": "passed" if gui.returncode == 0 else "failed", "exit_code": gui.returncode,
                 "checks": ["Dashboard", "Game Monitor idle page", "Teehee dry-run view", "Cataclysm calibration editor",
-                           "Pillow PhotoImage"],
+                           "Dynamic camera editor", "Evidence session", "Pillow PhotoImage"],
             }
             if gui.returncode:
                 return gui.returncode

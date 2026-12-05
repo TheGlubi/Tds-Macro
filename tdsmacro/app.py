@@ -21,8 +21,10 @@ from PIL import Image, ImageDraw, ImageTk
 from .calibration import Binding, Template, Viewport, bounds_are_valid, inspect, restore_draft
 from .camera_calibration import CameraCalibration
 from .camera_view import CameraEditor
+from .camera_registration import DynamicCamera
 from .desktop import Desktop, InputArbiter, Target, capture_pixels, configure_dpi
 from .engine import Engine, Worker
+from .evidence_view import EvidenceView
 from .game_monitor import GameMonitor
 from .journal import Journal
 from .mock_interface import MOCK_INTERFACE
@@ -31,6 +33,7 @@ from .profile import FIELDS, KINDS, MAX_PROFILE, new_profile, read_json, save_pr
 from .recorder import Recorder
 from .strategy_view import StrategyView
 from .tds_dry_run import DryRun, TEEHEE_PATH
+from .tds_lifecycle import load_decoders
 from .visual import Frame, SIZE, recognize
 
 BACKGROUND, SURFACE, TEXT, MUTED, ACCENT = "#16181c", "#22262c", "#f2f3f5", "#aab0ba", "#e4a64b"
@@ -91,7 +94,9 @@ class App:
         self.history_at = 0.0
         self.record_count = 0
         self.game_monitor = None
+        self.evidence_view = None
         self.camera_path = directory / "calibration" / "cataclysm-camera.json"
+        self.dynamic_path = directory / "calibration" / "cataclysm-dynamic.json"
         self.current = "Dashboard"
         self.edited = None
         self.autosave = None
@@ -243,13 +248,21 @@ class App:
         self.strategy_view.close_replay()
         folder = self.directory / "game-monitor-evidence" if self.monitor_evidence.get() else None
         camera, issue = None, None
-        if self.camera_path.is_file():
+        camera_path = self.dynamic_path if self.dynamic_path.is_file() else self.camera_path
+        if camera_path.is_file():
             try:
                 slots = [tower["placement"] for tower in read_json(TEEHEE_PATH)["towers"].values()]
-                camera = CameraCalibration.load(self.camera_path, slots)
-            except (OSError, ValueError, Image.DecompressionBombError) as error:
+                cls = DynamicCamera if camera_path == self.dynamic_path else CameraCalibration
+                camera = cls.load(camera_path, slots)
+            except (KeyError, TypeError, OSError, ValueError, Image.DecompressionBombError) as error:
                 issue = f"Saved camera reference unavailable. {error}"
-        self.game_monitor = GameMonitor(folder, dry_run=DryRun(camera, camera_issue=issue))
+        decoder, lifecycle_issue = None, None
+        try:
+            decoder = load_decoders(self.directory / "calibration" / "tds-lifecycle")
+        except (KeyError, TypeError, OSError, ValueError, Image.DecompressionBombError) as error:
+            lifecycle_issue = f"Lifecycle calibration unavailable. {error}"
+        self.game_monitor = GameMonitor(folder, dry_run=DryRun(camera, camera_issue=issue,
+                                                               lifecycle_decoder=decoder, lifecycle_issue=lifecycle_issue))
         self.game_monitor.thread.start()
         self.refresh_game_monitor()
 
@@ -400,6 +413,10 @@ class App:
         self.button(runtime_row,"Capture game frame",self.capture_game_frame)
         self.button(runtime_row,"Inspect Operator panel",self.inspect_operator_panel)
         self.button(runtime_row,"Cataclysm camera and placements",lambda: CameraEditor(self, self.camera_path))
+        evidence_row = ttk.Frame(page)
+        evidence_row.pack(fill="x")
+        self.button(evidence_row,"Dynamic Cataclysm camera",lambda: CameraEditor(self, self.dynamic_path, dynamic=True))
+        self.button(evidence_row,"Evidence session",self.evidence_session_dialog)
         ttk.Label(page, textvariable=self.cal_note, style="Accent.TLabel", wraplength=1050).pack(anchor="w", pady=(4, 8))
         self.cal_canvas = tk.Canvas(page, background=SURFACE, highlightthickness=0, width=690, height=370)
         self.cal_canvas.pack(fill="both", expand=True)
@@ -874,6 +891,8 @@ class App:
             self.engine.arbiter.stop()
 
     def close(self):
+        if self.evidence_view is not None:
+            self.evidence_view.stop()
         self.strategy_view.close_replay()
         self.stop_game_monitor()
         self.stop()
@@ -1250,6 +1269,12 @@ class App:
             ("dpi","Observed DPI","",()), ("mode","Display mode","windowed",("windowed","fullscreen")),
             ("language","UI language","",()), ("scale","UI scale (%)","",()),
         ],apply)
+
+    def evidence_session_dialog(self):
+        if self.evidence_view is None:
+            self.evidence_view = EvidenceView(self)
+        self.evidence_view.dialog.deiconify()
+        self.evidence_view.dialog.lift()
 
     def capture_game_frame(self):
         from .game_capture import SAMPLES, capture_burst

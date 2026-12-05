@@ -164,10 +164,17 @@ class GameMonitor:
             return
 
         sequence = 0
+        previous_client = None
+        session_gap = False
         while not self.stop_event.is_set():
             started = time.monotonic()
             try:
                 client, stamp, image = capture_visible(self.source, self.screenshot, verify=verify_client)
+                if self.dry_run and previous_client is not None and (client.handle, client.process_id) != (
+                        previous_client.handle, previous_client.process_id):
+                    self.dry_run.missing_client()
+                previous_client = client
+                session_gap = False
                 sequence += 1
                 frame = Frame(sequence, stamp, image, client.rect)
                 fields = interpret(frame)
@@ -188,5 +195,10 @@ class GameMonitor:
                 else:
                     self.latest = MonitorView("Waiting for a fresh, focused capture.")
             except (OSError, ValueError) as error:
-                self.latest = MonitorView(str(error))
+                strategy = None
+                if self.dry_run and previous_client is not None:
+                    session_gap = session_gap or not self.source.still_exists(previous_client)
+                    if session_gap:
+                        strategy = self.dry_run.missing_client()
+                self.latest = MonitorView(str(error), strategy=strategy)
             self.stop_event.wait(max(0.0, INTERVAL - (time.monotonic()-started)))
