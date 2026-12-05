@@ -1,0 +1,878 @@
+"""Standalone desktop interface. All game-like activity uses the offline range."""
+from __future__ import annotations
+
+import argparse
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+import sys
+import time
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+from uuid import uuid4
+from zipfile import ZipFile, ZIP_DEFLATED
+
+from PIL import Image, ImageDraw, ImageTk
+
+from .desktop import Desktop, InputArbiter, Target, capture_pixels, configure_dpi
+from .engine import Engine, Worker
+from .journal import Journal
+from .mock import RangeWindow, SCENARIOS
+from .profile import KINDS, MAX_PROFILE, new_profile, read_json, save_profile, validate, write_bytes, write_json
+from .recorder import Recorder
+from .visual import Frame, SIZE, recognize
+
+BACKGROUND, SURFACE, TEXT, MUTED, ACCENT = "#16181c", "#22262c", "#f2f3f5", "#aab0ba", "#e4a64b"
+HERE = Path(__file__).parent
+NAV = ("Dashboard", "Strategies", "Calibration", "History", "Settings")
+
+
+def data_dir():
+    if sys.platform == "win32":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "TDS Macro"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home()/".local/share") / "tds-macro"
+
+
+class App:
+    def __init__(self, root, directory):
+        self.root, self.directory = root, directory
+        self.root.title("TDS Macro")
+        self.icon = tk.PhotoImage(file=HERE/"app-icon.png")
+        self.root.iconphoto(True, self.icon)
+        self.root.geometry("1140x760")
+        self.root.minsize(920, 630)
+        self.root.configure(bg=BACKGROUND)
+        self.root.protocol("WM_DELETE_WINDOW", self.close)
+        self.style()
+        self.journal = Journal(directory / "diagnostics")
+        self.profiles = {}
+        for path in sorted((HERE / "profiles").glob("*.json")) + sorted((directory / "profiles").glob("*.json")):
+            try:
+                data = read_json(path)
+                if not validate(data):
+                    self.profiles[data["id"]] = data
+            except (ValueError, OSError, RecursionError):
+                continue
+        self.settings = {"scenario":"normal", "repeat":True}
+        try:
+            current = read_json(directory / "settings.json")
+            if current.get("scenario") in SCENARIOS and type(current.get("repeat")) is bool:
+                self.settings.update(current)
+        except (OSError, ValueError, AttributeError):
+            pass
+        self.pick = tk.StringVar(value="offline-demo")
+        self.scenario = tk.StringVar(value=self.settings["scenario"])
+        self.repeat = tk.BooleanVar(value=self.settings["repeat"])
+        self.note = tk.StringVar(value="Ready for an offline run.")
+        self.status = tk.StringVar(value="Idle")
+        self.stats = tk.StringVar(value="Start an offline session to measure results.")
+        self.editor_note = tk.StringVar()
+        self.cal_note = tk.StringVar(value="Load a screenshot or capture the offline range.")
+        self.record_note = tk.StringVar(value="Recorder is idle.")
+        self.range = None
+        self.target = None
+        self.engine = None
+        self.elapsed = 0
+        self.worker = None
+        self.recorder = None
+        self.record_mode = False
+        self.last_preview = None
+        self.history_at = 0.0
+        self.record_count = 0
+        self.current = "Dashboard"
+        self.edited = None
+        self.autosave = None
+        self.calibration = None
+        self.points = {}
+        self.region_origin = None
+        self.cal_regions = {}
+        self.root.bind("<F8>", lambda _: self.stop())
+        self.root.bind("<F7>", lambda _: self.pause())
+        self.build()
+        self.update_profiles()
+        self.open_profile()
+        self.show("Dashboard")
+        self.poll()
+
+    def style(self):
+        style = ttk.Style(self.root)
+        style.theme_use("clam")
+        style.configure(".", background=BACKGROUND, foreground=TEXT, bordercolor="#353b44",
+                        fieldbackground=SURFACE, focuscolor=ACCENT, font=("Segoe UI", 10))
+        style.configure("TFrame", background=BACKGROUND)
+        style.configure("Panel.TFrame", background=SURFACE)
+        style.configure("TLabel", background=BACKGROUND, foreground=TEXT)
+        style.configure("Muted.TLabel", foreground=MUTED)
+        style.configure("Heading.TLabel", font=("Segoe UI", 20, "bold"))
+        style.configure("Brand.TLabel", font=("Segoe UI", 14, "bold"))
+        style.configure("Accent.TLabel", foreground=ACCENT)
+        style.configure("TButton", padding=(11, 7), background=SURFACE, foreground=TEXT)
+        style.map("TButton", background=[("active", "#303640")], foreground=[("disabled", "#777f89")])
+        style.configure("Primary.TButton", background=ACCENT, foreground=BACKGROUND)
+        style.map("Primary.TButton", background=[("active","#f2bc66")], foreground=[("disabled","#777f89")])
+        style.configure("Current.TButton", background=SURFACE, foreground=ACCENT)
+        style.configure("Treeview", fieldbackground=SURFACE, background=SURFACE, rowheight=28)
+        style.configure("Treeview.Heading", background="#303640", foreground=TEXT)
+        style.map("Treeview", background=[("selected", "#4c4030")], foreground=[("selected", TEXT)])
+        style.map("TCombobox", fieldbackground=[("readonly", SURFACE)], foreground=[("readonly", TEXT)])
+        self.root.option_add("*TCombobox*Listbox.background", SURFACE)
+        self.root.option_add("*TCombobox*Listbox.foreground", TEXT)
+
+    @staticmethod
+    def button(parent, label, command, primary=False):
+        button = ttk.Button(parent, text=label, command=command,
+                            style="Primary.TButton" if primary else "TButton")
+        button.pack(side="left", padx=(0, 6), pady=3)
+        return button
+
+    @staticmethod
+    def heading(parent, title, description=None):
+        ttk.Label(parent, text=title, style="Heading.TLabel").pack(anchor="w", pady=(0, 5))
+        if description:
+            ttk.Label(parent, text=description, style="Muted.TLabel", wraplength=900).pack(anchor="w", pady=(0, 12))
+
+    @staticmethod
+    def multiline(parent, **kwargs):
+        return tk.Text(parent, bg=SURFACE, fg=TEXT, insertbackground=TEXT, selectbackground="#685234",
+                       relief="flat", undo=True, padx=10, pady=8, font=("Consolas", 10), **kwargs)
+
+    @staticmethod
+    def table(parent, fields):
+        view = ttk.Treeview(parent, columns=[name for name, _ in fields], show="headings")
+        for name, width in fields:
+            view.heading(name, text=name)
+            view.column(name, width=width, stretch=False)
+        scroll = ttk.Scrollbar(parent, orient="vertical", command=view.yview)
+        view.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        view.pack(fill="both", expand=True)
+        return view
+
+    def build(self):
+        top = ttk.Frame(self.root, padding=(24, 12))
+        top.pack(fill="x")
+        ttk.Label(top, text="TDS Macro", style="Brand.TLabel").pack(side="left", padx=(0, 24))
+        self.nav = {}
+        for name in NAV:
+            self.nav[name] = self.button(top, name, lambda value=name: self.show(value))
+        ttk.Label(top, text="OFFLINE MODE", style="Accent.TLabel").pack(side="right", padx=(8, 0))
+        ttk.Separator(self.root).pack(fill="x")
+        container = ttk.Frame(self.root, padding=(25, 15))
+        container.pack(fill="both", expand=True)
+        self.pages = {name: ttk.Frame(container) for name in NAV}
+        self.build_dashboard(self.pages["Dashboard"])
+        self.build_editor(self.pages["Strategies"])
+        self.build_calibration(self.pages["Calibration"])
+        self.build_history(self.pages["History"])
+        self.build_settings(self.pages["Settings"])
+
+    def show(self, name):
+        for key, page in self.pages.items():
+            page.pack_forget()
+            self.nav[key].configure(style="Current.TButton" if key == name else "TButton")
+        self.pages[name].pack(fill="both", expand=True)
+        self.current = name
+        if name == "History":
+            self.refresh_history()
+
+    def build_dashboard(self, page):
+        self.heading(page, "Session")
+        row = ttk.Frame(page)
+        row.pack(fill="x")
+        ttk.Label(row, text="Strategy").pack(side="left", padx=(0, 6))
+        self.selector = ttk.Combobox(row, state="readonly", width=31)
+        self.selector.pack(side="left", padx=(0, 12))
+        self.selector.bind("<<ComboboxSelected>>", self.select_profile)
+        self.start_btn = self.button(row, "Start offline", self.start, primary=True)
+        self.pause_btn = self.button(row, "Pause / Resume", self.pause)
+        self.stop_btn = self.button(row, "Stop  F8", self.stop)
+        ttk.Label(page, textvariable=self.status, style="Accent.TLabel").pack(anchor="w", pady=(10, 2))
+        ttk.Label(page, textvariable=self.note, wraplength=1020).pack(anchor="w")
+        ttk.Label(page, textvariable=self.stats, style="Muted.TLabel").pack(anchor="w", pady=(4, 10))
+        inner = ttk.Panedwindow(page, orient="horizontal")
+        inner.pack(fill="both", expand=True)
+        left, right = ttk.Frame(inner), ttk.Frame(inner)
+        inner.add(left, weight=3)
+        inner.add(right, weight=2)
+        ttk.Label(left, text="Range capture").pack(anchor="w")
+        self.preview = tk.Canvas(left, background=SURFACE, highlightthickness=0, width=515, height=325)
+        self.preview.pack(fill="both", expand=True, padx=(0, 8), pady=(4, 0))
+        self.preview.create_text(20, 20, text="No capture yet", anchor="nw", fill=MUTED)
+        ttk.Label(right, text="Activity").pack(anchor="w")
+        self.activity = self.multiline(right, width=18, height=10, wrap="word", state="disabled")
+        self.activity.pack(fill="both", expand=True, pady=(4, 0))
+
+    def build_editor(self, page):
+        self.heading(page, "Strategies", "Edit profile data and verify dependencies before running a saved revision.")
+        row = ttk.Frame(page)
+        row.pack(fill="x")
+        self.editor_select = ttk.Combobox(row, state="readonly", width=31)
+        self.editor_select.pack(side="left", padx=(0, 10))
+        self.editor_select.bind("<<ComboboxSelected>>", self.select_profile)
+        for label, command in (("New", self.make_profile), ("Duplicate", self.duplicate), ("Import", self.import_profile),
+                               ("Export", self.export_profile), ("Validate", self.validate_editor), ("Save", self.save_editor)):
+            self.button(row, label, command, label == "Save")
+        toolbar = ttk.Frame(page)
+        toolbar.pack(fill="x")
+        for label, command in (("Add action", lambda: self.inspect_action(create=True)),
+                               ("Inspect action", self.inspect_action),
+                               ("Move up", lambda: self.move_action(-1)), ("Move down", lambda: self.move_action(1)),
+                               ("Undo", lambda: self.history_edit("undo")), ("Redo", lambda: self.history_edit("redo")),
+                               ("Record clicks", self.record_start), ("Review recording", self.record_review)):
+            self.button(toolbar, label, command)
+        ttk.Label(page, textvariable=self.record_note, style="Muted.TLabel").pack(anchor="w")
+        ttk.Label(page, textvariable=self.editor_note, wraplength=1050, style="Accent.TLabel").pack(anchor="w", pady=(4, 5))
+        pane = ttk.Panedwindow(page, orient="horizontal")
+        pane.pack(fill="both", expand=True)
+        left, right = ttk.Frame(pane), ttk.Frame(pane)
+        pane.add(left, weight=2)
+        pane.add(right, weight=3)
+        self.actions = self.table(left, (("Action",200),("Kind",90),("Wave",70)))
+        self.actions.bind("<Double-1>", lambda _event: self.inspect_action())
+        scroll = ttk.Scrollbar(right, orient="vertical")
+        scroll.pack(side="right", fill="y")
+        self.editor = self.multiline(right, width=55, height=20, wrap="none", yscrollcommand=scroll.set)
+        self.editor.pack(fill="both", expand=True)
+        scroll.configure(command=self.editor.yview)
+        self.editor.bind("<<Modified>>", self.edit_changed)
+
+    def build_calibration(self, page):
+        self.heading(page, "Calibration", "Inspect the mock detector or annotate a local reference screenshot.")
+        row = ttk.Frame(page)
+        row.pack(fill="x")
+        for label, command in (("Open range", self.open_range), ("Capture range", self.grab_range),
+                               ("Load image", self.load_image), ("Save calibration draft", self.save_calibration)):
+            self.button(row, label, command, label == "Capture range")
+        row = ttk.Frame(page)
+        row.pack(fill="x")
+        ttk.Label(row, text="Marker name").pack(side="left", padx=(0, 8))
+        self.marker = ttk.Entry(row, width=24)
+        self.marker.insert(0, "placement-a")
+        self.marker.pack(side="left")
+        self.marker_mode = tk.StringVar(value="Point")
+        ttk.Combobox(row, textvariable=self.marker_mode, values=("Point","Region"), state="readonly", width=12).pack(side="left", padx=8)
+        ttk.Label(row, text="Click the preview to mark a point, or click two corners for a region.", style="Muted.TLabel").pack(side="left")
+        ttk.Label(page, textvariable=self.cal_note, style="Accent.TLabel", wraplength=1050).pack(anchor="w", pady=(4, 8))
+        self.cal_canvas = tk.Canvas(page, background=SURFACE, highlightthickness=0, width=690, height=370)
+        self.cal_canvas.pack(fill="both", expand=True)
+        self.cal_canvas.bind("<Button-1>", self.cal_click)
+        self.cal_canvas.bind("<Configure>", lambda _: self.draw_calibration())
+
+    def build_history(self, page):
+        self.heading(page, "History", "Results and rewards recorded from recognized evidence.")
+        row = ttk.Frame(page)
+        row.pack(fill="x")
+        for label, command in (("Refresh", self.refresh_history), ("Open evidence", self.open_evidence),
+                               ("Export diagnostics", self.export_diagnostics)):
+            self.button(row, label, command)
+        table = ttk.Frame(page)
+        table.pack(fill="both", expand=True, pady=(8, 0))
+        self.history = self.table(table, (("Time",150),("Profile revision",205),("Outcome",110),
+                                          ("Wall time",95),("Reward",90),("Reason",260)))
+
+    def build_settings(self, page):
+        self.heading(page, "Settings", "Choose how the offline test range runs.")
+        ttk.Label(page, text="Test scenario").pack(anchor="w")
+        ttk.Combobox(page, state="readonly", textvariable=self.scenario, values=SCENARIOS,
+                     width=29).pack(anchor="w", pady=(4, 14))
+        ttk.Checkbutton(page, text="Repeat after victory or defeat", variable=self.repeat).pack(anchor="w")
+        ttk.Label(page, text="F7 pauses or resumes while the app or range has focus. F8 stops the worker.",
+                  style="Muted.TLabel", wraplength=920).pack(anchor="w", pady=(15, 8))
+        ttk.Label(page, text=f"Local data: {self.directory}", style="Muted.TLabel", wraplength=950).pack(anchor="w")
+        ttk.Label(page, text="Live input is disabled. Calibration drafts are reference data for review.",
+                  style="Accent.TLabel").pack(anchor="w", pady=(8, 6))
+        row = ttk.Frame(page)
+        row.pack(fill="x", pady=12)
+        self.button(row, "Save settings", self.save_settings, primary=True)
+
+    def save_settings(self):
+        self.settings = {"scenario":self.scenario.get(), "repeat":self.repeat.get()}
+        write_json(self.directory/"settings.json", self.settings, backup=True)
+        self.note.set("Settings saved.")
+
+    def children_changed(self):
+        return self.worker is not None and self.worker.is_alive()
+
+    def update_profiles(self):
+        values = [f"{profile['name']}  [{key}]" for key,profile in self.profiles.items()]
+        for combo in (self.selector, self.editor_select):
+            combo.configure(values=values)
+            if self.pick.get() in self.profiles:
+                combo.current(list(self.profiles).index(self.pick.get()))
+
+    def select_profile(self, event):
+        if event.widget.current() < 0:
+            return
+        if self.autosave:
+            self.root.after_cancel(self.autosave)
+            self.autosave = None
+            self.save_editor(silent=True)
+        self.pick.set(list(self.profiles)[event.widget.current()])
+        self.update_profiles()
+        self.open_profile()
+
+    def open_profile(self):
+        self.edited = self.pick.get()
+        profile = self.profiles[self.edited]
+        self.set_editor(profile, clear=True)
+        unresolved = profile.get("unresolved", [])
+        self.editor_note.set(f"Revision {profile['revision']}" + (f" • {len(unresolved)} unresolved items" if unresolved else ""))
+        draft = self.draft_path()
+        if draft.is_file() and draft.stat().st_size <= MAX_PROFILE:
+            self.editor.delete("1.0","end")
+            self.editor.insert("1.0",draft.read_text(encoding="utf-8"))
+            self.editor.edit_modified(False)
+            self.editor.edit_reset()
+            self.editor_note.set("Recovered unsaved edits. Validate and save to apply them.")
+
+    def draft_path(self):
+        return self.directory/"drafts"/f"{self.edited}.json"
+
+    def set_editor(self, profile, clear=False):
+        self.editor.edit_separator()
+        self.editor.delete("1.0", "end")
+        self.editor.insert("1.0", json.dumps(profile, indent=2, ensure_ascii=False))
+        self.editor.edit_separator()
+        self.editor.edit_modified(False)
+        if clear:
+            self.editor.edit_reset()
+        self.actions.delete(*self.actions.get_children())
+        for index, action in enumerate(profile.get("actions", [])):
+            self.actions.insert("", "end", iid=str(index), values=(action["id"], action["kind"],
+                               f"{action.get('earliest', 1)}–{action.get('latest', 40)}"))
+
+    def editor_data(self):
+        data = json.loads(self.editor.get("1.0", "end"))
+        issues = validate(data)
+        if issues:
+            raise ValueError("\n".join(issues))
+        if data["id"] != self.edited:
+            raise ValueError("Use Duplicate or Import to give a strategy a new ID.")
+        return data
+
+    def edit_changed(self, _event):
+        if not self.editor.edit_modified():
+            return
+        self.editor.edit_modified(False)
+        if self.autosave:
+            self.root.after_cancel(self.autosave)
+        self.autosave = self.root.after(1400, lambda: self.save_editor(silent=True))
+
+    def save_editor(self, silent=False):
+        self.autosave = None
+        try:
+            data = self.editor_data()
+            existing = self.profiles[self.edited]
+            data["revision"] = existing["revision"]
+            if data != existing:
+                data["revision"] += 1
+                save_profile(self.directory/"profiles", data)
+                self.profiles[data["id"]] = data
+                self.update_profiles()
+                self.set_editor(data)
+            self.draft_path().unlink(missing_ok=True)
+            self.editor_note.set(f"Revision {data['revision']} saved locally." +
+                                 (f" • {len(data['unresolved'])} unresolved items" if data["unresolved"] else ""))
+            return True
+        except (ValueError, OSError, RecursionError) as error:
+            self.editor_note.set(str(error).split("\n")[0])
+            draft = self.draft_path()
+            raw = self.editor.get("1.0","end-1c").encode("utf-8")
+            if len(raw) <= MAX_PROFILE:
+                try:
+                    draft.parent.mkdir(parents=True,exist_ok=True)
+                    write_bytes(draft,raw)
+                except OSError:
+                    self.editor_note.set(f"{self.editor_note.get()} Draft could not be written.")
+            if not silent:
+                messagebox.showerror("Strategy validation", str(error), parent=self.root)
+            return False
+
+    def validate_editor(self):
+        try:
+            data = self.editor_data()
+            issues = validate(data, executable=True, calibration="mock-v1")
+            messagebox.showinfo("Strategy validation", "\n".join(issues) if issues else "Profile passes schema and calibration ID checks.", parent=self.root)
+        except (ValueError, RecursionError) as error:
+            messagebox.showerror("Strategy validation", str(error), parent=self.root)
+
+    def add_profile(self, data):
+        save_profile(self.directory/"profiles", data)
+        self.profiles[data["id"]] = data
+        self.pick.set(data["id"])
+        self.update_profiles()
+        self.open_profile()
+
+    def make_profile(self):
+        data = new_profile()
+        data["setup"].update(loadout=["Mock set"], modifiers=["Mock set"])
+        self.add_profile(data)
+
+    def duplicate(self):
+        try:
+            data = deepcopy(self.editor_data())
+            data.update(id=uuid4().hex, revision=1, name=f"{data['name'][:91]} copy")
+            self.add_profile(data)
+        except (ValueError, OSError, RecursionError) as error:
+            messagebox.showerror("Duplicate strategy", str(error), parent=self.root)
+
+    def import_profile(self):
+        path = filedialog.askopenfilename(parent=self.root, filetypes=[("Strategy JSON","*.json")])
+        if not path:
+            return
+        try:
+            data = read_json(Path(path))
+            issues = validate(data)
+            if issues:
+                raise ValueError("\n".join(issues))
+            if data["id"] in self.profiles:
+                data.update(id=uuid4().hex, revision=1, name=f"{data['name'][:90]} import")
+            self.add_profile(data)
+        except (OSError, ValueError, RecursionError) as error:
+            messagebox.showerror("Import strategy", str(error), parent=self.root)
+
+    def export_profile(self):
+        try:
+            data = self.editor_data()
+            destination = filedialog.asksaveasfilename(parent=self.root, defaultextension=".json",
+                                                      initialfile=f"{data['id']}.json")
+            if destination:
+                write_json(Path(destination), data)
+        except (OSError, ValueError, RecursionError) as error:
+            messagebox.showerror("Export strategy", str(error), parent=self.root)
+
+    def move_action(self, offset):
+        selection = self.actions.selection()
+        if not selection:
+            return
+        try:
+            data = self.editor_data()
+        except (ValueError, RecursionError) as error:
+            self.editor_note.set(str(error).split("\n")[0])
+            return
+        index = int(selection[0])
+        if index >= len(data["actions"]) or not 0 <= index+offset < len(data["actions"]):
+            return
+        actions = data["actions"]
+        actions[index], actions[index+offset] = actions[index+offset], actions[index]
+        issues = validate(data)
+        if issues:
+            self.editor_note.set(issues[0])
+            return
+        self.set_editor(data)
+        self.actions.selection_set(str(index+offset))
+        self.save_editor(silent=True)
+
+    def inspect_action(self, create=False):
+        selection = self.actions.selection()
+        if not create and not selection:
+            self.editor_note.set("Select an action to inspect its conditions and expected outcome.")
+            return
+        try:
+            data = self.editor_data()
+        except (ValueError, RecursionError) as error:
+            self.editor_note.set(str(error).split("\n")[0])
+            return
+        index = len(data["actions"]) if create else int(selection[0])
+        if not create and index >= len(data["actions"]):
+            return
+        item = ({
+            "id":f"action-{uuid4().hex[:8]}", "kind":"wait", "target":None, "params":{},
+            "after":[], "when":{}, "verify":{"field":"wave","op":"ge","value":1},
+            "earliest":1, "latest":40, "timeout_ms":2200, "retry":"observe", "late":"stop",
+        } if create else data["actions"][index])
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Action inspector")
+        dialog.transient(self.root)
+        dialog.minsize(620, 540)
+        dialog.grab_set()
+        form = ttk.Frame(dialog, padding=18)
+        form.pack(fill="both", expand=True)
+        form.columnconfigure(1, weight=1)
+        variables = {}
+        definitions = [
+            ("id","Action ID",()), ("kind","Kind",tuple(sorted(KINDS))),
+            ("target","Target",("", *data["towers"], *data["setup"]["consumables"])),
+            ("earliest","First wave",()), ("latest","Last wave",()), ("timeout_ms","Timeout (ms)",()),
+            ("late","Missed wave window",("stop","skip")), ("retry","Retry",("observe","never")),
+            ("after","Dependencies (JSON)",()), ("params","Parameters (JSON)",()),
+            ("when","Prerequisites (JSON)",()), ("verify","Expected outcome (JSON)",()),
+            ("review","Recording review",("","required")),
+        ]
+        json_fields = {"after","params","when","verify"}
+        number_fields = {"earliest","latest","timeout_ms"}
+        for row,(key,label,options) in enumerate(definitions):
+            ttk.Label(form,text=label).grid(row=row,column=0,sticky="w",pady=4,padx=(0,10))
+            raw = item.get(key)
+            value = json.dumps(raw,ensure_ascii=False) if key in json_fields else str(raw) if raw is not None else ""
+            variables[key] = tk.StringVar(value=value)
+            if options:
+                field = ttk.Combobox(form,textvariable=variables[key],values=options,state="readonly")
+            else:
+                field = ttk.Entry(form,textvariable=variables[key])
+            field.grid(row=row,column=1,sticky="ew",pady=4)
+
+        def apply(delete=False):
+            try:
+                if delete:
+                    data["actions"].pop(index)
+                else:
+                    update = dict(item)
+                    for key, variable in variables.items():
+                        raw = variable.get()
+                        if key in json_fields:
+                            update[key] = json.loads(raw)
+                        elif key in number_fields:
+                            update[key] = int(raw)
+                        elif key == "review" and not raw:
+                            update.pop(key, None)
+                        else:
+                            update[key] = raw or None
+                    if create:
+                        data["actions"].append(update)
+                    else:
+                        data["actions"][index] = update
+                errors = validate(data)
+                if errors:
+                    raise ValueError("\n".join(errors))
+            except ValueError as error:
+                if delete:
+                    data["actions"].insert(index,item)
+                elif create and len(data["actions"]) > index:
+                    data["actions"].pop()
+                elif not create:
+                    data["actions"][index] = item
+                messagebox.showerror("Action validation",str(error),parent=dialog)
+                return
+            self.set_editor(data)
+            self.save_editor(silent=True)
+            dialog.destroy()
+
+        controls = ttk.Frame(form)
+        controls.grid(row=len(definitions),column=0,columnspan=2,sticky="w",pady=(8,0))
+        self.button(controls,"Save action",apply,primary=True)
+        if not create:
+            self.button(controls,"Remove action",lambda:apply(delete=True))
+        self.button(controls,"Cancel",dialog.destroy)
+
+    def history_edit(self, direction):
+        try:
+            getattr(self.editor, f"edit_{direction}")()
+        except tk.TclError:
+            pass
+
+    def ensure_range(self, fresh=False):
+        if self.range and self.range.alive() and fresh:
+            self.range.close()
+        if not self.range or not self.range.alive():
+            self.range = RangeWindow(self.root, self.scenario.get(), recording=self.record_click,
+                                     stop=self.stop, pause=self.pause)
+        self.range.window.lift()
+        self.range.canvas.focus_force()
+        self.update_target()
+
+    def open_range(self):
+        self.ensure_range()
+        self.cal_note.set("Offline range open. Use Capture range to inspect its pixels.")
+
+    def update_target(self):
+        self.target = (Target(self.range.window.winfo_id(), self.range.canvas.winfo_id(), self.range.bounds())
+                       if self.range and self.range.alive() else None)
+
+    def start(self):
+        if self.children_changed():
+            return
+        if self.edited == self.pick.get() and not self.save_editor(silent=True):
+            self.note.set("Fix the strategy validation errors before starting.")
+            return
+        profile = self.profiles[self.pick.get()]
+        self.record_mode = False
+        try:
+            # Validate the profile before opening or sending any input.
+            self.engine = Engine(profile, InputArbiter(None), self.journal, repeat=self.repeat.get())
+            self.ensure_range(fresh=True)
+            backend = Desktop(lambda: self.target)
+            self.engine.arbiter.backend = backend
+            self.worker = Worker(self.engine, backend)
+            self.worker.start()
+            self.last_preview = None
+            self.history_at = 0.0
+        except (OSError, ValueError, tk.TclError) as error:
+            self.status.set("Start blocked")
+            self.note.set(str(error).split("\n")[0])
+            messagebox.showinfo("Start blocked", str(error), parent=self.root)
+
+    def pause(self):
+        if not self.children_changed():
+            return
+        pause = self.engine.arbiter.paused
+        if pause.is_set():
+            if self.range and self.range.alive():
+                self.range.window.lift()
+                self.range.canvas.focus_force()
+            pause.clear()
+        else:
+            pause.set()
+
+    def stop(self):
+        self.record_mode = False
+        if self.children_changed():
+            self.engine.arbiter.stop()
+
+    def close(self):
+        self.stop()
+        if self.worker:
+            self.worker.join(.7)
+        if self.autosave:
+            self.save_editor(silent=True)
+        self.root.destroy()
+
+    def poll(self):
+        self.update_target()
+        running = self.children_changed()
+        self.start_btn.configure(state="disabled" if running else "normal")
+        self.stop_btn.configure(state="normal" if running else "disabled")
+        self.pause_btn.configure(state="normal" if running else "disabled")
+        if self.engine:
+            engine = self.engine
+            if running or engine.done:
+                self.status.set(engine.state)
+                self.note.set(engine.note)
+            elapsed = max(1, time.monotonic()-engine.started) if running else getattr(self, "elapsed", 1)
+            self.elapsed = elapsed
+            rate = f"{engine.coins*3600/elapsed:.0f}/h over session wall time" if engine.rewards else "No confirmed rewards"
+            self.stats.set(f"{engine.wins} wins   {engine.losses} losses   {engine.interrupted} interrupted   "
+                           f"{int(elapsed)} s   •   {engine.coins} confirmed coins   •   {rate}")
+            last = engine.last
+            if last and self.current == "Dashboard" and last.frame.id != self.last_preview:
+                self.last_preview = last.frame.id
+                self.show_capture(last.frame.image)
+            if self.current == "Dashboard" and time.monotonic() > self.history_at:
+                self.history_at = time.monotonic()+1
+                feed = self.journal.feed(engine.session, 24)
+                body = "\n\n".join(f"{row['status']}   {row['action']}" for row in feed)
+                self.activity.configure(state="normal")
+                self.activity.delete("1.0", "end")
+                self.activity.insert("1.0", body)
+                self.activity.configure(state="disabled")
+        self.root.after(100, self.poll)
+
+    def show_capture(self, image):
+        preview = image.copy()
+        preview.thumbnail((max(100,self.preview.winfo_width()-12), max(100,self.preview.winfo_height()-12)))
+        self.preview_image = ImageTk.PhotoImage(preview, master=self.preview)
+        self.preview.delete("all")
+        self.preview.create_image(6, 6, anchor="nw", image=self.preview_image)
+
+    def record_start(self):
+        if self.children_changed():
+            self.record_note.set("Stop the running session before recording.")
+            return
+        try:
+            profile = self.editor_data()
+        except (ValueError, RecursionError) as error:
+            self.record_note.set(str(error).split("\n")[0])
+            return
+        self.recorder = Recorder(self.directory/"recordings", profile)
+        self.record_mode = True
+        self.record_count = 0
+        self.ensure_range(fresh=True)
+        self.record_note.set("Recording clicks inside the offline range. Open Review recording to stop.")
+
+    def record_click(self, point, timestamp, image, *, before):
+        if not self.record_mode or self.children_changed() or self.range.canvas.focus_get() != self.range.canvas:
+            return
+        self.recorder.event(point, timestamp, image, before)
+        if not before:
+            self.record_count = len(self.recorder.entries)
+            self.record_note.set(f"{self.record_count} recorded clicks • review to edit or add semantic drafts.")
+            if self.record_count == 60:
+                self.record_mode = False
+
+    def record_review(self):
+        self.record_mode = False
+        if not self.recorder or not self.recorder.entries:
+            self.record_note.set("No recording available.")
+            return
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Recording review")
+        dialog.geometry("840x560")
+        view = self.table(dialog, (("Click",70),("Screen",160),("Classification",180),("Draft",330)))
+        for entry in self.recorder.entries:
+            draft = entry["draft"]
+            view.insert("", "end", iid=str(entry["id"]), values=(entry["id"], entry["state"],
+                        "Review needed" if draft else "Unclassified", f"{draft['kind']} {draft['target']}" if draft else ""))
+        row = ttk.Frame(dialog, padding=6)
+        row.pack(fill="x")
+
+        def add():
+            selected = view.selection()
+            if not selected:
+                return
+            entry = self.recorder.entries[int(selected[0])-1]
+            if not entry["draft"]:
+                messagebox.showinfo("Recording", "This click has no supported semantic interpretation.", parent=dialog)
+                return
+            try:
+                data = self.editor_data()
+                data["actions"].append(entry["draft"])
+                errors = validate(data)
+                if errors:
+                    raise ValueError("\n".join(errors))
+                self.set_editor(data)
+                self.save_editor(silent=True)
+                self.record_note.set("Draft added. Review its conditions and verifier, then remove its review marker.")
+                dialog.destroy()
+            except ValueError as error:
+                messagebox.showerror("Recording", str(error), parent=dialog)
+
+        def evidence():
+            selected = view.selection()
+            if selected:
+                entry = self.recorder.entries[int(selected[0])-1]
+                self.image_dialog(self.recorder.directory / entry["after"], "Recorded post-click evidence")
+
+        self.button(row, "Open evidence", evidence)
+        self.button(row, "Add draft to editor", add, True)
+
+    def grab_range(self):
+        self.ensure_range()
+        self.root.after(160, self.complete_grab)
+
+    def complete_grab(self):
+        if self.target:
+            try:
+                self.set_calibration(capture_pixels(self.target.bounds))
+            except OSError as error:
+                self.cal_note.set(str(error))
+
+    def load_image(self):
+        path = filedialog.askopenfilename(parent=self.root, filetypes=[("Screenshots","*.png *.jpg *.jpeg *.bmp")])
+        if path:
+            try:
+                with Image.open(path) as image:
+                    if image.width*image.height > 20_000_000:
+                        raise ValueError("Screenshot exceeds the image size limit.")
+                    self.set_calibration(image.convert("RGB"))
+            except (OSError, ValueError) as error:
+                self.cal_note.set(str(error))
+
+    def set_calibration(self, image):
+        self.calibration = image
+        self.points, self.cal_regions, self.region_origin = {}, {}, None
+        stamp = time.monotonic()
+        obs = recognize(Frame(1, stamp, image, (0, 0, *image.size)), now=stamp)
+        values = "  •  ".join(f"{name}: {obs.get(name)}" for name in ("wave","cash","selected","level") if obs.get(name) is not None)
+        state = obs.state or "Unknown"
+        self.cal_note.set(f"{image.width} × {image.height}  •  Mock detector: {state}" + (f"  •  {values}" if values else ""))
+        self.draw_calibration()
+
+    def draw_calibration(self):
+        if not self.calibration:
+            return
+        image = self.calibration.copy()
+        image.thumbnail((max(1, self.cal_canvas.winfo_width()-16), max(1, self.cal_canvas.winfo_height()-16)))
+        scale = image.width/self.calibration.width
+        self.cal_scale, self.cal_display = scale, image.size
+        draw = ImageDraw.Draw(image)
+        for name, (x, y) in self.points.items():
+            x, y = int(x*scale), int(y*scale)
+            draw.ellipse((x-4,y-4,x+4,y+4), outline=ACCENT, width=2)
+            draw.text((x+6, y+3), name, fill=ACCENT)
+        for name, region in self.cal_regions.items():
+            box = tuple(int(value*scale) for value in region)
+            draw.rectangle(box, outline=ACCENT, width=2)
+            draw.text((box[0]+3,box[1]+3), name, fill=ACCENT)
+        self.cal_photo = ImageTk.PhotoImage(image, master=self.cal_canvas)
+        self.cal_canvas.delete("all")
+        self.cal_canvas.create_image(8, 8, image=self.cal_photo, anchor="nw")
+
+    def cal_click(self, event):
+        if not self.calibration or not 0 <= event.x-8 < self.cal_display[0] or not 0 <= event.y-8 < self.cal_display[1]:
+            return
+        name = self.marker.get().strip()
+        if not name or len(name) > 80:
+            self.cal_note.set("Enter a marker name of 1–80 characters.")
+            return
+        point = (int((event.x-8)/self.cal_scale), int((event.y-8)/self.cal_scale))
+        if self.marker_mode.get() == "Point":
+            self.points[name] = point
+            self.cal_note.set(f"{name}: {point}")
+        elif self.region_origin is None:
+            self.region_origin = (name, point)
+            self.cal_note.set("Click the opposite corner.")
+        else:
+            name, first = self.region_origin
+            self.cal_regions[name] = (min(point[0], first[0]), min(point[1], first[1]),
+                                      max(point[0], first[0]), max(point[1], first[1]))
+            self.region_origin = None
+            self.cal_note.set(f"{name}: {self.cal_regions[name]}")
+        self.draw_calibration()
+
+    def save_calibration(self):
+        if not self.calibration:
+            self.cal_note.set("Capture or open an image before saving.")
+            return
+        draft = self.directory/"calibration"/uuid4().hex[:12]
+        draft.mkdir(parents=True)
+        self.calibration.save(draft/"reference.png")
+        write_json(draft/"calibration.json", {"schema_version":1, "status":"draft", "reference":"reference.png",
+                                             "size":self.calibration.size, "points":self.points, "regions":self.cal_regions})
+        self.cal_note.set(f"Draft saved to {draft}")
+
+    def refresh_history(self):
+        self.matches = self.journal.history()
+        self.history.delete(*self.history.get_children())
+        for index,row in enumerate(self.matches):
+            detail = json.loads(row["details"])
+            self.history.insert("", "end", iid=str(index), values=(
+                time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(row["timestamp"])),
+                row["profile"], row["outcome"], f"{row['duration']:.1f} s",
+                row["reward"] if row["reward"] is not None else "Unknown", detail.get("reason", "")))
+
+    def open_evidence(self):
+        selected = self.history.selection()
+        if not selected:
+            return
+        detail = json.loads(self.matches[int(selected[0])]["details"])
+        name = detail.get("image")
+        if name and Path(name).name == name:
+            self.image_dialog(self.journal.folder/name, "Match evidence")
+        else:
+            messagebox.showinfo("Match evidence", "This match has no retained screenshot.", parent=self.root)
+
+    def image_dialog(self, path, title):
+        try:
+            with Image.open(path) as source:
+                image = source.copy()
+            image.thumbnail((900, 580))
+            dialog = tk.Toplevel(self.root)
+            dialog.title(title)
+            dialog.photo = ImageTk.PhotoImage(image, master=dialog)
+            ttk.Label(dialog, image=dialog.photo).pack()
+        except OSError as error:
+            messagebox.showinfo(title, str(error), parent=self.root)
+
+    def export_diagnostics(self):
+        path = filedialog.asksaveasfilename(parent=self.root, defaultextension=".zip", initialfile="tds-diagnostics.zip")
+        if not path:
+            return
+        try:
+            with ZipFile(path,"w",ZIP_DEFLATED) as dest:
+                dest.writestr("matches.json", json.dumps(self.journal.history(2000), indent=2))
+                dest.writestr("events.json", json.dumps(self.journal.feed(limit=20000), indent=2))
+                for image in self.journal.folder.glob("*.png"):
+                    dest.write(image, "evidence/"+image.name)
+        except OSError as error:
+            messagebox.showerror("Export diagnostics", str(error), parent=self.root)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="TDS Macro offline desktop application")
+    parser.add_argument("--data-dir", type=Path, default=data_dir())
+    args = parser.parse_args(argv)
+    configure_dpi()
+    root = tk.Tk()
+    App(root, args.data_dir)
+    root.mainloop()

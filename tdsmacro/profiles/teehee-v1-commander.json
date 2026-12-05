@@ -1,0 +1,417 @@
+{
+  "schema_version": 1,
+  "id": "teehee-v1-commander",
+  "revision": 1,
+  "name": "Teehee v1 • Commander",
+  "provenance": "Teehee - v1 tab, Commander branch. Transcription from the approved implementation handoff.",
+  "sources": [
+    "https://docs.google.com/document/d/1ZW3vM8qrDyfPkrf6kcFZqwFrzbgKdH8U_nQhZVVlFSg/edit?tab=t.0#heading=h.o3zy2cythek",
+    "https://youtu.be/sL9lI2BWExE"
+  ],
+  "setup": {
+    "map": "Cataclysm",
+    "mode": "Solo Fallen",
+    "speed": 2,
+    "calibration": "teehee-pending",
+    "loadout": [
+      "Operator",
+      "Shotgunner",
+      "Commander",
+      "DJ Booth",
+      "Juggernaut"
+    ],
+    "modifiers": [],
+    "modifier_references": [
+      "Crossed-out eye",
+      "Green medical plus with red downward arrow",
+      "Bomb with a face",
+      "White wing",
+      "Red circle with Roblox figure and padlock"
+    ],
+    "excluded_modifiers": [
+      "Limitation Makes Creativity"
+    ],
+    "consumables": {}
+  },
+  "towers": {
+    "front_operator-01": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-01"
+    },
+    "front_operator-02": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-02"
+    },
+    "front_operator-03": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-03"
+    },
+    "front_operator-04": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-04"
+    },
+    "front_operator-05": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-05"
+    },
+    "front_operator-06": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-06"
+    },
+    "front_operator-07": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-07"
+    },
+    "front_operator-08": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-08"
+    },
+    "front_operator-09": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-09"
+    },
+    "front_operator-10": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-10"
+    },
+    "front_operator-11": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-11"
+    },
+    "front_operator-12": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-12"
+    },
+    "front_operator-13": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-13"
+    },
+    "front_operator-14": {
+      "type": "Operator",
+      "placement": "unbound-front_operator-14"
+    },
+    "rear_operator-01": {
+      "type": "Operator",
+      "placement": "unbound-rear_operator-01"
+    },
+    "rear_operator-02": {
+      "type": "Operator",
+      "placement": "unbound-rear_operator-02"
+    },
+    "shotgunner-01": {
+      "type": "Shotgunner",
+      "placement": "unbound-shotgunner-01"
+    },
+    "shotgunner-02": {
+      "type": "Shotgunner",
+      "placement": "unbound-shotgunner-02"
+    },
+    "shotgunner-03": {
+      "type": "Shotgunner",
+      "placement": "unbound-shotgunner-03"
+    },
+    "shotgunner-04": {
+      "type": "Shotgunner",
+      "placement": "unbound-shotgunner-04"
+    },
+    "shotgunner-05": {
+      "type": "Shotgunner",
+      "placement": "unbound-shotgunner-05"
+    },
+    "shotgunner-06": {
+      "type": "Shotgunner",
+      "placement": "unbound-shotgunner-06"
+    },
+    "shotgunner-07": {
+      "type": "Shotgunner",
+      "placement": "unbound-shotgunner-07"
+    },
+    "shotgunner-08": {
+      "type": "Shotgunner",
+      "placement": "unbound-shotgunner-08"
+    },
+    "shotgunner-09": {
+      "type": "Shotgunner",
+      "placement": "unbound-shotgunner-09"
+    },
+    "commander-01": {
+      "type": "Commander",
+      "placement": "unbound-commander-01"
+    },
+    "commander-02": {
+      "type": "Commander",
+      "placement": "unbound-commander-02"
+    },
+    "commander-03": {
+      "type": "Commander",
+      "placement": "unbound-commander-03"
+    },
+    "dj-01": {
+      "type": "DJ Booth",
+      "placement": "unbound-dj-01"
+    },
+    "juggernaut-01": {
+      "type": "Juggernaut",
+      "placement": "unbound-juggernaut-01"
+    }
+  },
+  "actions": [
+    {
+      "id": "dj-red",
+      "kind": "track",
+      "target": "dj-01",
+      "params": {
+        "value": "Red"
+      },
+      "after": [],
+      "when": {},
+      "verify": {
+        "field": "track",
+        "op": "eq",
+        "value": "Red"
+      },
+      "earliest": 25,
+      "latest": 25,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "juggernaut-first",
+      "kind": "targeting",
+      "target": "juggernaut-01",
+      "params": {
+        "value": "First"
+      },
+      "after": [],
+      "when": {
+        "field": "selected",
+        "op": "eq",
+        "value": "juggernaut-01"
+      },
+      "verify": {
+        "field": "targeting",
+        "op": "eq",
+        "value": "First"
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    }
+  ],
+  "rules": [
+    {
+      "id": "early-auto-skip",
+      "kind": "auto_skip",
+      "target": null,
+      "params": {
+        "value": true
+      },
+      "after": [],
+      "when": {
+        "field": "auto_skip",
+        "op": "eq",
+        "value": false
+      },
+      "verify": {
+        "field": "auto_skip",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 1,
+      "latest": 25,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 100,
+      "cooldown_ms": 0
+    },
+    {
+      "id": "protect-late-waves",
+      "kind": "auto_skip",
+      "target": null,
+      "params": {
+        "value": false
+      },
+      "after": [],
+      "when": {
+        "field": "auto_skip",
+        "op": "eq",
+        "value": true
+      },
+      "verify": {
+        "field": "auto_skip",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 26,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 100,
+      "cooldown_ms": 0
+    },
+    {
+      "id": "verified-one-enemy",
+      "kind": "skip",
+      "target": null,
+      "params": {},
+      "after": [],
+      "when": {
+        "all": [
+          {
+            "field": "auto_skip",
+            "op": "eq",
+            "value": false
+          },
+          {
+            "field": "wave",
+            "op": "in",
+            "value": [
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              36,
+              38
+            ]
+          },
+          {
+            "field": "enemies",
+            "op": "eq",
+            "value": 1
+          }
+        ]
+      },
+      "verify": {
+        "field": "skipped",
+        "op": "ge",
+        "value": 26
+      },
+      "earliest": 26,
+      "latest": 38,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 95,
+      "cooldown_ms": 0
+    },
+    {
+      "id": "verified-guardian",
+      "kind": "skip",
+      "target": null,
+      "params": {},
+      "after": [],
+      "when": {
+        "all": [
+          {
+            "field": "auto_skip",
+            "op": "eq",
+            "value": false
+          },
+          {
+            "field": "guardian",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "field": "guardian_hp",
+            "op": "le",
+            "value": 15000
+          }
+        ]
+      },
+      "verify": {
+        "field": "skipped",
+        "op": "eq",
+        "value": 39
+      },
+      "earliest": 39,
+      "latest": 39,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 95,
+      "cooldown_ms": 0
+    },
+    {
+      "id": "support-caravan",
+      "kind": "ability",
+      "target": "commander-01",
+      "params": {
+        "ability": "caravan",
+        "cost": "unresolved"
+      },
+      "after": [],
+      "when": {
+        "field": "caravan_ready",
+        "op": "eq",
+        "value": true
+      },
+      "verify": {
+        "field": "caravan_ready",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 1,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 90,
+      "cooldown_ms": 0
+    }
+  ],
+  "source_groups": [
+    {
+      "waves": [
+        1,
+        21
+      ],
+      "steps": [
+        "First 3 Operators to level 2",
+        "11 more Operators individually to level 2",
+        "DJ to level 3 on Green",
+        "Front Operators to level 4",
+        "Maximize DJ"
+      ]
+    },
+    {
+      "waves": [
+        22,
+        40
+      ],
+      "steps": [
+        "One level-2 Commander",
+        "Front Operators to level 5",
+        "Two rear level-5 Operators",
+        "Shotgunners through levels 3/4",
+        "Maximize Operators, three Commanders, then top-path Juggernaut"
+      ]
+    }
+  ],
+  "pending_placement_counts": {
+    "front_operator": 14,
+    "rear_operator": 2,
+    "shotgunner": 9,
+    "commander": 3,
+    "dj": 1,
+    "juggernaut": 1
+  },
+  "unresolved": [
+    "Verify permitted live use and provide real Cataclysm calibration.",
+    "Bind the five official modifier names and selected-state templates from visible labels.",
+    "Verify diagram counts and placement ordering, Shotgunner shorthand, exact wave/upgrade eligibility.",
+    "Bind the Purple trigger and explicit return-to-track behavior, including the wave-32 cooldown reservation.",
+    "Bind Commander rotation spacing, Caravan cost/readiness, and Green/Red DJ ability verification.",
+    "Validate enemy count coverage and the identity and exact/interval reading of Fallen Guardian HP."
+  ]
+}

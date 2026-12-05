@@ -1,0 +1,423 @@
+{
+  "schema_version": 1,
+  "id": "offline-demo",
+  "revision": 1,
+  "name": "Offline range demonstration",
+  "provenance": "Original synthetic test strategy",
+  "setup": {
+    "map": "Mock Ridge",
+    "mode": "Solo",
+    "speed": 2,
+    "calibration": "mock-v1",
+    "loadout": [
+      "Mock set"
+    ],
+    "modifiers": [
+      "Mock set"
+    ],
+    "consumables": {
+      "Supply": 1
+    }
+  },
+  "towers": {
+    "scout": {
+      "type": "Scout",
+      "placement": "A"
+    },
+    "lead": {
+      "type": "Lead",
+      "placement": "B"
+    },
+    "relay": {
+      "type": "Relay",
+      "placement": "C"
+    },
+    "relief": {
+      "type": "Lead",
+      "placement": "D"
+    }
+  },
+  "actions": [
+    {
+      "id": "build-scout",
+      "kind": "place",
+      "target": "scout",
+      "params": {},
+      "after": [],
+      "when": {},
+      "verify": {
+        "field": "selected",
+        "op": "eq",
+        "value": "A"
+      },
+      "earliest": 1,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-scout",
+      "kind": "upgrade",
+      "target": "scout",
+      "params": {
+        "level": 3
+      },
+      "after": [
+        "build-scout"
+      ],
+      "when": {},
+      "verify": {
+        "all": [
+          {
+            "field": "selected",
+            "op": "eq",
+            "value": "A"
+          },
+          {
+            "field": "level",
+            "op": "ge",
+            "value": 3
+          }
+        ]
+      },
+      "earliest": 1,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "build-lead",
+      "kind": "place",
+      "target": "lead",
+      "params": {},
+      "after": [
+        "upgrade-scout"
+      ],
+      "when": {},
+      "verify": {
+        "field": "selected",
+        "op": "eq",
+        "value": "B"
+      },
+      "earliest": 1,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "build-relay",
+      "kind": "place",
+      "target": "relay",
+      "params": {},
+      "after": [
+        "build-lead"
+      ],
+      "when": {},
+      "verify": {
+        "field": "selected",
+        "op": "eq",
+        "value": "C"
+      },
+      "earliest": 1,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "build-relief",
+      "kind": "place",
+      "target": "relief",
+      "params": {},
+      "after": [
+        "build-relay"
+      ],
+      "when": {},
+      "verify": {
+        "field": "selected",
+        "op": "eq",
+        "value": "D"
+      },
+      "earliest": 1,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "red-track",
+      "kind": "track",
+      "target": "relay",
+      "params": {
+        "value": "Red"
+      },
+      "after": [],
+      "when": {},
+      "verify": {
+        "field": "track",
+        "op": "eq",
+        "value": "Red"
+      },
+      "earliest": 3,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "use-supply",
+      "kind": "consumable",
+      "target": "Supply",
+      "params": {},
+      "after": [],
+      "when": {},
+      "verify": {
+        "field": "used",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 4,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    }
+  ],
+  "rules": [
+    {
+      "id": "disable-auto-skip",
+      "kind": "auto_skip",
+      "target": null,
+      "params": {
+        "value": false
+      },
+      "after": [],
+      "when": {
+        "field": "auto_skip",
+        "op": "eq",
+        "value": true
+      },
+      "verify": {
+        "field": "auto_skip",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 26,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 100,
+      "cooldown_ms": 0
+    },
+    {
+      "id": "caravan",
+      "kind": "ability",
+      "target": "lead",
+      "params": {
+        "ability": "caravan"
+      },
+      "after": [],
+      "when": {
+        "all": [
+          {
+            "field": "caravan_ready",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "field": "cash",
+            "op": "ge",
+            "value": 150
+          }
+        ]
+      },
+      "verify": {
+        "field": "caravan_ready",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 1,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 80,
+      "cooldown_ms": 3000
+    },
+    {
+      "id": "call",
+      "kind": "ability",
+      "target": "lead",
+      "params": {
+        "ability": "call"
+      },
+      "after": [],
+      "when": {
+        "field": "call_ready",
+        "op": "eq",
+        "value": true
+      },
+      "verify": {
+        "field": "call_ready",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 1,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 60,
+      "cooldown_ms": 2300,
+      "rotation": "call-chain",
+      "spacing_ms": 1400
+    },
+    {
+      "id": "call-relief",
+      "kind": "ability",
+      "target": "relief",
+      "params": {
+        "ability": "call"
+      },
+      "after": [],
+      "when": {
+        "field": "call_ready",
+        "op": "eq",
+        "value": true
+      },
+      "verify": {
+        "field": "call_ready",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 1,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 60,
+      "cooldown_ms": 2300,
+      "rotation": "call-chain",
+      "spacing_ms": 1400
+    },
+    {
+      "id": "dj",
+      "kind": "ability",
+      "target": "relay",
+      "params": {
+        "ability": "dj"
+      },
+      "after": [],
+      "when": {
+        "field": "dj_ready",
+        "op": "eq",
+        "value": true
+      },
+      "verify": {
+        "field": "dj_ready",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 1,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 50,
+      "cooldown_ms": 3000
+    },
+    {
+      "id": "one-enemy-skip",
+      "kind": "skip",
+      "target": null,
+      "params": {},
+      "after": [],
+      "when": {
+        "all": [
+          {
+            "field": "auto_skip",
+            "op": "eq",
+            "value": false
+          },
+          {
+            "field": "wave",
+            "op": "in",
+            "value": [
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              36,
+              38
+            ]
+          },
+          {
+            "field": "enemies",
+            "op": "eq",
+            "value": 1
+          }
+        ]
+      },
+      "verify": {
+        "field": "skipped",
+        "op": "ge",
+        "value": 26
+      },
+      "earliest": 26,
+      "latest": 38,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 95,
+      "cooldown_ms": 0
+    },
+    {
+      "id": "guardian-skip",
+      "kind": "skip",
+      "target": null,
+      "params": {},
+      "after": [],
+      "when": {
+        "all": [
+          {
+            "field": "auto_skip",
+            "op": "eq",
+            "value": false
+          },
+          {
+            "field": "guardian",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "field": "guardian_hp",
+            "op": "le",
+            "value": 15000
+          }
+        ]
+      },
+      "verify": {
+        "field": "skipped",
+        "op": "eq",
+        "value": 39
+      },
+      "earliest": 39,
+      "latest": 39,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 95,
+      "cooldown_ms": 0
+    }
+  ],
+  "unresolved": []
+}

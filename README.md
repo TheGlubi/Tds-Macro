@@ -1,2 +1,47 @@
-# Tds-Macro
-Tds Macro done with codex
+# TDS Macro
+
+TDS Macro is a local desktop strategy editor and offline automation test application. Its original test range runs independently of Roblox. The runner reads rendered screenshots and clicks the owned test window through ordinary operating-system input.
+
+## Launch
+
+**Windows x64 portable build (Windows 11 target).** Download the [portable ZIP](releases/TDS-Macro-win-x64.zip). Extract the complete `TDS-Macro` folder from the ZIP and double-click **Start TDS Macro.cmd**. Python, Tk and Pillow are bundled. The ZIP was assembled and verified in Linux. Windows launch and Windows input still need execution on a Windows machine.
+
+**From source.** Use Python 3.12 on Linux x86-64 with Tk and an X11 display, or Python 3.13 x64 with Tk on Windows.
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+.venv/bin/python -m tdsmacro
+```
+
+On Windows, use `py -3.13 -m venv .venv`, then use `.venv\Scripts\python.exe` for the remaining commands.
+
+## Run the offline range
+
+1. Open **Dashboard**, choose **Offline range demonstration**, and select **Start offline**.
+2. Keep **TDS Macro — Offline Range** in the foreground. The app reads the range's visible pixels. **History** shows confirmed results after the match.
+3. Press **F7** in either application window to pause or resume, and **F8** to stop. The dashboard also has Pause / Resume and Stop controls. **Settings** changes the test scenario and repeat behavior.
+
+**Strategies** edits versioned JSON, shows actions in order, and supports import, export, duplication, reordering, undo/redo and autosave. **Record clicks** records only interactions within the offline range and proposes semantic drafts from before/after visual evidence. **Calibration** imports or captures a local screenshot and stores marked points or regions as a draft. **History** opens retained evidence and exports diagnostics locally.
+
+The bundled **Teehee v1 • Commander** profile is an editable source transcription. Its placement order, modifier names, abilities and actual game calibration need verification. Live input is disabled in the dispatcher and the package has no Roblox launch or input backend.
+
+## Verify and build
+
+```bash
+python3 -m unittest discover -s tests -v
+PYTHONPATH=. python3 scripts/desktop-smoke.py --scenario normal
+PYTHONPATH=. python3 scripts/ui-workflows.py
+python3 scripts/build-windows.py
+```
+
+Run the desktop smoke test on a dedicated X11 display or a Windows desktop because it exercises the actual pointer. On Windows set `$env:PYTHONPATH = "."` in PowerShell before the smoke test. The release script checks the SHA-256 of both runtime artifacts and tests the output ZIP. It writes to `dist/TDS-Macro-win-x64.zip`.
+
+Local data is stored in `%LOCALAPPDATA%\TDS Macro` on Windows and `$XDG_DATA_HOME/tds-macro` or `~/.local/share/tds-macro` on Linux. Use `--data-dir` for a test instance.
+
+- [Implementation handoff](TDS_Macro_Codex_Implementation_Prompt_v1.md)
+- [Architecture and dependencies](docs/architecture.md)
+- [Profile format](docs/profiles.md)
+- [Calibration and recording](docs/calibration.md)
+- [Rules review](docs/rules-review.md)
+- [Acceptance and current limits](docs/acceptance.md)
