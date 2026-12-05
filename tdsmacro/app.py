@@ -15,6 +15,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from PIL import Image, ImageDraw, ImageTk
 
+from .calibration import Template, bounds_are_valid, inspect
 from .desktop import Desktop, InputArbiter, Target, capture_pixels, configure_dpi
 from .engine import Engine, Worker
 from .journal import Journal
@@ -242,7 +243,8 @@ class App:
         row = ttk.Frame(page)
         row.pack(fill="x")
         for label, command in (("Open range", self.open_range), ("Capture range", self.grab_range),
-                               ("Load image", self.load_image), ("Save calibration draft", self.save_calibration)):
+                               ("Load image", self.load_image), ("Compare current", self.compare_calibration),
+                               ("Save calibration draft", self.save_calibration)):
             self.button(row, label, command, label == "Capture range")
         row = ttk.Frame(page)
         row.pack(fill="x")
@@ -792,6 +794,9 @@ class App:
         if not self.calibration or not 0 <= event.x-8 < self.cal_display[0] or not 0 <= event.y-8 < self.cal_display[1]:
             return
         name = self.marker.get().strip()
+        if name not in self.points and name not in self.cal_regions and len(self.points)+len(self.cal_regions) >= 64:
+            self.cal_note.set("A calibration draft supports up to 64 named points or regions.")
+            return
         if not name or len(name) > 80:
             self.cal_note.set("Enter a marker name of 1–80 characters.")
             return
@@ -810,6 +815,59 @@ class App:
             self.cal_note.set(f"{name}: {self.cal_regions[name]}")
         self.draw_calibration()
 
+    def compare_calibration(self):
+        if not self.calibration or not self.cal_regions:
+            self.cal_note.set("Mark a reference region before comparing a second screenshot.")
+            return
+        path = filedialog.askopenfilename(parent=self.root, filetypes=[("Screenshots","*.png *.jpg *.jpeg *.bmp")])
+        if not path:
+            return
+        try:
+            with Image.open(path) as source:
+                if source.width*source.height > 20_000_000:
+                    raise ValueError("Screenshot exceeds the image size limit.")
+                current = source.convert("RGB")
+        except (ValueError, OSError) as error:
+            self.cal_note.set(str(error))
+            return
+        stamp = time.monotonic()
+        frame = Frame(1, stamp, current, (0,0,*current.size))
+        templates = tuple(Template(name, box) for name,box in self.cal_regions.items())
+        readings = inspect(self.calibration,frame,templates,now=stamp)
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Reference and current capture")
+        layout = ttk.Frame(dialog,padding=14)
+        layout.pack(fill="both",expand=True)
+        images = ttk.Frame(layout)
+        images.pack(fill="x")
+        dialog.photos = []
+        for name,picture in (("Reference",self.calibration),("Current",current)):
+            preview = picture.copy()
+            annotated = ImageDraw.Draw(preview)
+            for region in self.cal_regions.values():
+                if bounds_are_valid(region,preview.size):
+                    annotated.rectangle(region,outline=ACCENT,width=3)
+            preview.thumbnail((460,330))
+            photo = ImageTk.PhotoImage(preview,master=dialog)
+            dialog.photos.append(photo)
+            pane = ttk.Frame(images,padding=(0,0,10,8))
+            pane.pack(side="left")
+            ttk.Label(pane,text=name,style="Muted.TLabel").pack(anchor="w")
+            ttk.Label(pane,image=photo).pack()
+        table = ttk.Frame(layout)
+        table.pack(fill="both",expand=True)
+        results = self.table(table,(("Region",220),("Evidence",130),("Similarity",100),("Threshold",100)))
+        for template in templates:
+            reading = readings[template.name]
+            label = "Unknown" if reading.value is None else "Match" if reading.value else "Mismatch"
+            results.insert("", "end", values=(template.name,label,
+                           f"{reading.quality:.1%}" if reading.value is not None else "Unavailable",
+                           f"{template.threshold:.1%}"))
+        if self.calibration.size != current.size:
+            self.cal_note.set(f"Viewport mismatch. Reference {self.calibration.size}; current {current.size}.")
+        else:
+            self.cal_note.set(f"Compared {len(templates)} regions against the reference.")
+
     def save_calibration(self):
         if not self.calibration:
             self.cal_note.set("Capture or open an image before saving.")
@@ -817,8 +875,15 @@ class App:
         draft = self.directory/"calibration"/uuid4().hex[:12]
         draft.mkdir(parents=True)
         self.calibration.save(draft/"reference.png")
+        templates = []
+        for name,box in self.cal_regions.items():
+            if bounds_are_valid(box,self.calibration.size):
+                filename = f"region-{len(templates)+1:02}.png"
+                self.calibration.crop(box).save(draft/filename)
+                templates.append({"name":name,"bounds":box,"image":filename,"threshold":.96})
         write_json(draft/"calibration.json", {"schema_version":1, "status":"draft", "reference":"reference.png",
-                                             "size":self.calibration.size, "points":self.points, "regions":self.cal_regions})
+                                             "size":self.calibration.size, "points":self.points, "regions":self.cal_regions,
+                                             "templates":templates})
         self.cal_note.set(f"Draft saved to {draft}")
 
     def refresh_history(self):

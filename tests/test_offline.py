@@ -5,6 +5,7 @@ import unittest
 
 from PIL import Image
 
+from tdsmacro.calibration import Template, inspect
 from tdsmacro.desktop import InputArbiter
 from tdsmacro.engine import Engine, predicate
 from tdsmacro.journal import Journal
@@ -105,6 +106,19 @@ class PixelTests(unittest.TestCase):
                     self.assertIsNone(obs.get("cash"))
                 self.assertEqual(obs.readings["wave"].frame_id, 9)
                 self.assertIsNone(recognize(frame, now=101).state)
+
+    def test_passive_template_comparison(self):
+        reference = Image.new("RGB",(20,20),"white")
+        other = reference.copy()
+        other.paste("black",(2,2,10,10))
+        region = Template("anchor",(2,2,10,10))
+        exact = Frame(1, 200, reference, (0,0,20,20))
+        mismatch = Frame(2, 201, other, (0,0,20,20))
+        wrong_size = Frame(3, 202, other.resize((16,16)), (0,0,16,16))
+        self.assertTrue(inspect(reference,exact,(region,),now=200)["anchor"].value)
+        self.assertFalse(inspect(reference,mismatch,(region,),now=201)["anchor"].value)
+        self.assertIsNone(inspect(reference,wrong_size,(region,),now=202)["anchor"].value)
+        self.assertIsNone(inspect(reference,exact,(region,),now=203)["anchor"].value)
 
     def test_numeric_bounds(self):
         self.assertEqual(quantify_number("15,000"), (15000,15000))

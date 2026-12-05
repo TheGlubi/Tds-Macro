@@ -56,9 +56,19 @@ def run(directory):
         app.complete_grab()
         assert app.calibration and "Lobby" in app.cal_note.get()
         app.points["test"] = (66, 207)
+        app.cal_regions["marker"] = (30,40,42,48)
+        second_capture = directory/"second-capture.png"
+        app.calibration.save(second_capture)
+        with patch("tdsmacro.app.filedialog.askopenfilename", return_value=str(second_capture)):
+            app.compare_calibration()
+        assert "Compared 1 regions" in app.cal_note.get()
+        comparison = next(child for child in root.winfo_children()
+                          if isinstance(child,tk.Toplevel) and child.title()=="Reference and current capture")
+        comparison.destroy()
         app.save_calibration()
         drafts = list((directory/"calibration").glob("*/calibration.json"))
         assert len(drafts) == 1 and read_json(drafts[0])["points"]["test"] == [66,207]
+        assert (drafts[0].parent/read_json(drafts[0])["templates"][0]["image"]).is_file()
         app.show("Strategies")
         app.record_start()
         render()
