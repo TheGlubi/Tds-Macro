@@ -1,0 +1,63 @@
+{
+  "speed": "accelerated mock clock using rendered frames and fake pointer",
+  "wall_seconds": 315.45,
+  "goal_seconds": 7200,
+  "state": "InMatch",
+  "note": "Verifying build-relay.",
+  "samples": [
+    {
+      "simulated_seconds": 0,
+      "rss_kib": 28768,
+      "fds": 6,
+      "threads": 1,
+      "wins": 0,
+      "interruptions": 0,
+      "retained_frames": 0
+    },
+    {
+      "simulated_seconds": 1800,
+      "rss_kib": 30856,
+      "fds": 6,
+      "threads": 1,
+      "wins": 99,
+      "interruptions": 14,
+      "retained_frames": 30
+    },
+    {
+      "simulated_seconds": 3600,
+      "rss_kib": 30864,
+      "fds": 6,
+      "threads": 1,
+      "wins": 195,
+      "interruptions": 28,
+      "retained_frames": 30
+    },
+    {
+      "simulated_seconds": 5400,
+      "rss_kib": 30888,
+      "fds": 6,
+      "threads": 1,
+      "wins": 291,
+      "interruptions": 42,
+      "retained_frames": 30
+    },
+    {
+      "simulated_seconds": 7200,
+      "rss_kib": 30892,
+      "fds": 6,
+      "threads": 1,
+      "wins": 387,
+      "interruptions": 56,
+      "retained_frames": 30
+    },
+    {
+      "simulated_seconds": 7200,
+      "rss_kib": 30892,
+      "fds": 6,
+      "threads": 1,
+      "wins": 387,
+      "interruptions": 56,
+      "retained_frames": 30
+    }
+  ]
+}

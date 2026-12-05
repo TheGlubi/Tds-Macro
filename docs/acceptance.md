@@ -12,7 +12,7 @@ This release runs an original offline test range on Linux and includes a portabl
 | Rendered layouts and tools | Inspected Dashboard, Strategies, Calibration, History and Settings at Tk scales 1.333 and 1.667, approximately 100% and 125%. A native desktop check exercised the action inspector, import/export, draft recovery, calibration save and recorded placement. |
 | Windows package | A hash-verified CPython runtime and Pillow wheel were assembled and the ZIP passed an integrity check. The bundle includes Python, Tk, Pillow, both profiles, build scripts and notices. |
 
-Run `PYTHONPATH=. python3 scripts/offline-soak.py` for a two-hour accelerated pixel-driven endurance simulation. Run `PYTHONPATH=. python3 scripts/desktop-soak.py --seconds 7200 --report soak.json` on a dedicated display for two hours of actual capture and pointer input with periodic fault injection. These tests exercise different layers.
+The [accelerated endurance simulation](offline-soak-results.json) completed 7,200 seconds of simulated match time in 315.45 seconds of wall time. It recorded 387 mock wins and recovered from 56 injected disconnects. File-descriptor count remained 6, and the evidence queue retained at most 30 captures. Run `PYTHONPATH=. python3 scripts/offline-soak.py` to reproduce it. Run `PYTHONPATH=. python3 scripts/desktop-soak.py --seconds 7200 --report soak.json` on a dedicated display for two hours of actual capture and pointer input with periodic fault injection. These tests exercise different layers.
 
 ## Pending
 
