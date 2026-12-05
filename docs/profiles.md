@@ -19,3 +19,7 @@ Use the [offline demo](../tdsmacro/profiles/offline-demo.json) as a runnable exa
 Predicates support `eq`, integer `ge` and `le`, membership `in`, and nested `all` and `any`. Each leaf uses `field`, `op` and `value`. An unreadable value propagates as Unknown until other evidence resolves an expression. Optional skips suppress the current wave if required evidence is unreadable. A prerequisite that depends on a skipped action never becomes satisfied.
 
 The editor validates IDs, dependency order, action prerequisites and expected outcomes, and rejects data that cannot run through the chosen calibration. Fields for future calibration may be carried as source notes without making the profile runnable. `unresolved` contains any remaining required bindings or strategy uncertainties.
+
+## Teehee v1 revision 2
+
+The profile contains executable-schema entries for construction, dependencies, wave windows and observed tower-level outcomes. Placement identities are provisional until bound to the verified diagram. An upgrade level of `"max"` uses the observed tower maximum and blocks when that evidence is unreadable. `null` is accepted only for an explicitly unresolved draft item such as the Shotgunner level assignment, unknown Commander spacing or cooldown. Neither it nor unresolved source flags permit a run. The build timeout and recovery policy describe application handling, while unknown game ability timing is left unset.
