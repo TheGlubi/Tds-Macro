@@ -6,26 +6,31 @@ In TDS Macro, open **Game Monitor** and click **Start monitoring**. Switch back 
 
 The confidence column gives the similarity of a supported reading to its reference pixels. Unverified fields show **Unknown**. The selected tower, level and quote need matching panel evidence. **Upgrade availability** describes the observed card state. **Cash covers price** compares the cash and quote from the same screenshot. **Pre-wave** corresponds to the observed `--` counter. A recognized panel does not identify the instance or placement slot of a tower. Game input remains disabled.
 
-## Collect the remaining evidence in one match
+## Recognition coverage
 
-1. Hide chat, notifications and overlays with personal details. In **Game Monitor**, check **Save evidence crops for this match**, click **Start monitoring**, then switch to Roblox.
-2. Play from the pre-wave screen onward. Leave the wave and cash HUD visible. Let the cash change and reach a comma-formatted balance if possible. The collector saves a distinct cropped sample up to once every three seconds; it suspends when Roblox loses focus.
-3. Select the **Operator**, **Shotgunner**, **Commander**, **DJ Booth** and **Juggernaut** one at a time. Hold each panel open for at least four seconds. Where your match allows it, leave panels open before and after upgrades, when you can afford the next upgrade, when you cannot, and at max level or during a path choice. Include a moment with no tower selected.
-4. Return to the monitor and click **Stop**, then **Open evidence folder**. Preview the PNG crops before sharing anything. Each PNG has a matching JSON file with its crop coordinates, effective DPI, geometry and capture time. Files stay in your app data folder under `game-monitor-evidence` unless you move or share them. Capture stops at 1,200 samples or approximately 192 MiB of PNGs.
+The reader uses the same panel logic for Operator, Shotgunner, Commander, DJ Booth and Juggernaut. It reads the displayed level 0–7 and the displayed next price, including discounts and commas. The HUD recognizes all ten digits in wave and currency fields, pre-wave `--`, and cyan final-wave numbers. A legible **Fully Upgraded!** label with a matching card has no next price or affordability reading. A gray card with a readable red price is **Disabled**. If panel evidence is missing or unreliable, the tower fields read **Unknown**. A blank result supplies no placement, upgrade-path or tower-instance information.
 
-## Current reference coverage
+Only binary masks of the verified HUD glyphs, tower headings, panel marker and labels travel with the package. The evidence collector blacks out the tower portrait band that contained the voice-chat overlay in the recording, while retaining the crop coordinates and useful UI bands. The original PNG/JSON pairs and the private validation labels stay outside the repository and Windows CI.
 
-Each field uses its own font and crop. A digit verified in one field cannot supply a reference for a different one. Values are read only when all needed glyphs and the layout match, including punctuation. Higher levels, card variants and other tower panels require their own visual evidence.
+## Validation on the recorded match
 
-| Field | Verified references | Evidence still needed |
-| --- | --- | --- |
-| Cash | `0 2 4 5 7 8 9 $` | A cash HUD showing `1`, `3`, `6` and a comma. |
-| Wave | `0 3 4 / -` | Numbered waves containing `1`, `2`, `5`, `6`, `7`, `8`, `9`, plus a variety of one- and two-digit waves. |
-| Displayed tower level | `0 1 2` | Each higher displayed level, especially before and after max level and path choice. |
-| Next upgrade price | `0 1 2 3 5 7 $ ,` | Quotes containing `4`, `6`, `8`, `9`. Collect affordable green and unaffordable red cards where possible to check rendering in both. |
-| Identity and availability | Operator heading, panel marker and enabled/disabled card appearance | Selected panels and card layouts for Shotgunner, Commander, DJ Booth and Juggernaut. Collect maxed and path-choice states for any tower where they occur. |
+Both archives contained 192 distinct, complete PNG/JSON pairs in total. Before extracting masks, 50 frames were reserved for visual labeling and validation, using samples throughout the match and including all five towers. The other 142 frames formed the reference pool. No reserved sample contributed masks.
 
-The Wave label, `--` and `3 / 40` masks come from the previously supplied screenshots. Only the UI masks ship with the package. The originals and your batch crops stay out of GitHub and Windows CI.
+| Field | Correct / readable | Accuracy on readable fields | Unknown out of 50 | Incorrect readings |
+| --- | ---: | ---: | ---: | ---: |
+| Wave | 47 / 50 | 94.0% | 3 (6%) | 0 |
+| Cash | 49 / 50 | 98.0% | 1 (2%) | 0 |
+| Selected tower | 27 / 27 | 100% | 23 (46%) | 0 |
+| Displayed level | 27 / 27 | 100% | 23 (46%) | 0 |
+| Next upgrade price | 25 / 26 | 96.2% | 25 (50%) | 0 |
+| Upgrade availability | 26 / 26 | 100% | 24 (48%) | 0 |
+| Affordability | 24 / 26 | 92.3% | 26 (52%) | 0 |
+
+Unknown counts include expected blank fields. In the validation set, 23 frames had no selection, one selected tower was fully upgraded, and one card was in transition. The recording's only level-7 frame supplied reference evidence, so level 7 was checked on that reference and in a synthetic regression. The validation is on separate frames from one match, with limited independent examples for some states. These rates describe replay of the recording on Linux. Windows CI runs the packaged regression and GUI checks with synthetic public fixtures.
+
+## Collect a local evidence batch
+
+In **Game Monitor**, turn on **Save evidence crops for this match** before clicking **Start monitoring**. Keep the HUD visible and hold a selected panel open for at least four seconds during manual play. The monitor saves a distinct cropped sample up to once every three seconds while Roblox is focused. Stop the session and use **Open evidence folder** to review the PNG/JSON pairs. They stay under `game-monitor-evidence` in your local app data. Review the crops before sharing. Capture stops at 1,200 samples or about 192 MiB of PNGs.
 
 ## Measure recognition against a private recording
 

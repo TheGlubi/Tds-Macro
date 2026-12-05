@@ -128,6 +128,20 @@ def glyph_spans(points):
         yield left, right, {(x,y) for x,y in points if left <= x < right}
 
 
+def connected_glyphs(points):
+    remaining = set(points)
+    groups = []
+    while remaining:
+        group = [remaining.pop()]
+        for x, y in group:
+            for neighbor in ((x-1, y), (x+1, y), (x, y-1), (x, y+1)):
+                if neighbor in remaining:
+                    remaining.remove(neighbor)
+                    group.append(neighbor)
+        groups.append(set(group))
+    return sorted(groups, key=lambda group: min(x for x, _ in group))
+
+
 def normalize(points):
     x0, y0 = min(x for x,_ in points), min(y for _,y in points)
     return {(x-x0,y-y0) for x,y in points}
@@ -138,22 +152,30 @@ def decode_mask(rows):
 
 
 @lru_cache(maxsize=1)
+def monitor_masks():
+    return read_json(ASSETS / "monitor-masks.json")
+
+
+def decode_alphabet(data):
+    return {key: [decode_mask(rows) for rows in variants] for key, variants in data.items()}
+
+
+@lru_cache(maxsize=1)
 def reference_masks():
     asset = read_json(ASSETS/"masks.json")
     anchors = {name:decode_mask(rows) for name,rows in asset["anchors"].items()}
-    glyphs = {name:{symbol:[decode_mask(rows) for rows in variants] for symbol,variants in alphabet.items()}
-              for name,alphabet in asset["glyphs"].items()}
+    glyphs = {name: decode_alphabet(alphabet) for name, alphabet in asset["glyphs"].items()}
     return anchors, glyphs
 
 
-def match_glyph(points, alphabet):
+def match_glyph(points, alphabet, threshold=.96, margin=.08):
     glyph = normalize(points)
     ranked = sorted(((max(dice(glyph, variant) for variant in variants), char)
                      for char, variants in alphabet.items()), reverse=True)
     if not ranked:
         return None, 0.0
     score, char = ranked[0]
-    if score < .96 or (len(ranked) > 1 and score-ranked[1][0] < .08):
+    if score < threshold or (len(ranked) > 1 and score-ranked[1][0] < margin):
         return None, score
     return char, score
 

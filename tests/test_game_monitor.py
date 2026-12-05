@@ -10,7 +10,7 @@ from unittest.mock import patch
 from PIL import Image, ImageDraw, ImageFilter
 
 from tdsmacro.game_capture import Client, capture_visible
-from tdsmacro.game_monitor import EvidenceBatch, GameMonitor, MAX_AGE, interpret, verify_client
+from tdsmacro.game_monitor import EvidenceBatch, GameMonitor, MAX_AGE, TOWER_PORTRAIT_BAND, interpret, verify_client
 from tdsmacro.operator import CaptureViewport, REGIONS, SUPPORTED, inspect_panels, operator_reference
 from tdsmacro.profile import read_json
 from tdsmacro.visual import Frame
@@ -143,6 +143,7 @@ class CaptureTests(unittest.TestCase):
             image = counter()
             # A marker elsewhere in the client must never appear in the evidence.
             image.putpixel((10, 160), (1, 254, 2))
+            image.putpixel((60, 560), (1, 253, 2))
             batch.add(frame(image), CLIENT, lambda: True)
             batch.add(frame(image, 15), CLIENT, lambda: True)
             self.assertEqual(batch.count, 1)
@@ -150,11 +151,14 @@ class CaptureTests(unittest.TestCase):
             self.assertNotIn("process_id", metadata)
             self.assertNotIn("monitor_name", metadata)
             self.assertEqual(metadata["viewport"]["size"], list(SUPPORTED.size))
+            expected = image.copy()
+            expected.paste((0, 0, 0), TOWER_PORTRAIT_BAND)
             with Image.open(batch.folder / metadata["image"]) as saved:
                 for region in metadata["regions"].values():
                     self.assertEqual(saved.crop(region["image_box"]).tobytes(),
-                                     image.crop(region["client_box"]).tobytes())
+                                     expected.crop(region["client_box"]).tobytes())
                 self.assertNotIn((1, 254, 2), saved.get_flattened_data())
+                self.assertNotIn((1, 253, 2), saved.get_flattened_data())
                 self.assertLess(saved.width*saved.height, image.width*image.height)
 
 

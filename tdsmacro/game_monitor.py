@@ -12,8 +12,9 @@ from PIL import Image
 
 from .desktop import capture_pixels
 from .game_capture import Client, WindowsCapture, capture_visible
-from .operator import CaptureViewport, Evidence, SUPPORTED, inspect_panels, operator_reference
+from .operator import Evidence, SUPPORTED, viewport_mismatches
 from .profile import write_bytes, write_json
+from .tds_recognition import panel_readings
 from .visual import Frame, Reading
 from .wave import WAVE_COUNTER, read_wave
 
@@ -28,6 +29,9 @@ EVIDENCE_REGIONS = {
     "cash": (1490, 1348, 1680, 1400),
     "tower_panel": (12, 430, 345, 846),
 }
+# The recording's voice overlay intersects the tower portrait. Keep only UI bands
+# above and below it while preserving the existing crop map.
+TOWER_PORTRAIT_BAND = (12, 497, 345, 663)
 
 
 def verify_client(client):
@@ -36,11 +40,11 @@ def verify_client(client):
 
 
 def interpret(frame):
-    result = inspect_panels(frame, CaptureViewport(SUPPORTED, SUPPORTED), (operator_reference(),))
-    if result.rejection:
-        raise ValueError(result.rejection)
+    mismatches = viewport_mismatches(frame, SUPPORTED)
+    if mismatches:
+        raise ValueError("Unsupported viewport: " + ", ".join(mismatches) + ".")
     wave, quality, reason = read_wave(frame.image)
-    return {**result.fields, "wave": Evidence(
+    return {**panel_readings(frame), "wave": Evidence(
         Reading(wave, frame.id, frame.timestamp, WAVE_COUNTER, "tds.glyph.wave.v1", quality), reason)}
 
 
@@ -73,6 +77,9 @@ class EvidenceBatch:
         left = 0
         for name, box in EVIDENCE_REGIONS.items():
             crop = frame.image.crop(box)
+            if name == "tower_panel":
+                left_edge, top, right, bottom = TOWER_PORTRAIT_BAND
+                crop.paste((0, 0, 0), (left_edge-box[0], top-box[1], right-box[0], bottom-box[1]))
             regions[name] = {"client_box": box, "image_box": (left, 0, left+crop.width, crop.height)}
             crops.append((crop, left))
             left += crop.width
