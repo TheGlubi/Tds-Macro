@@ -10,6 +10,7 @@ from tdsmacro.desktop import InputArbiter
 from tdsmacro.engine import Engine, predicate
 from tdsmacro.journal import Journal
 from tdsmacro.mock import Range
+from tdsmacro.mock_interface import MOCK_INTERFACE
 from tdsmacro.profile import read_json, save_profile, validate
 from tdsmacro.recorder import Recorder
 from tdsmacro.visual import Frame, POSITIONS, SIZE, center, quantify_number, recognize
@@ -20,8 +21,10 @@ TEEHEE = ROOT/"tdsmacro/profiles/teehee-v1-commander.json"
 
 
 class Harness:
-    def __init__(self, directory, scenario="normal", repeat=False, profile=None):
+    def __init__(self, directory, scenario="normal", repeat=False, profile=None, *,
+                 interface=MOCK_INTERFACE, render=lambda image: image):
         self.scenario = scenario
+        self.interface, self.render = interface, render
         self.model = Range(scenario)
         self.journal = Journal(directory)
         self.now = 250.0
@@ -29,7 +32,7 @@ class Harness:
         self.sent = []
         self.arbiter = InputArbiter(self)
         self.engine = Engine(profile or read_json(DEMO), self.arbiter, self.journal,
-                             repeat=repeat, clock=lambda: self.now)
+                             interface=interface, repeat=repeat, clock=lambda: self.now)
 
     def click(self, frame, point, stopped):
         if stopped():
@@ -43,9 +46,9 @@ class Harness:
             self.now += .13
             self.step_id += 1
             self.model.update(self.now)
-            written = self.model.render(self.now)
+            written = self.render(self.model.render(self.now))
             frame = Frame(self.step_id, self.now, written, (0, 0, *SIZE))
-            self.engine.step(recognize(frame, now=self.now))
+            self.engine.step(self.interface.observe(frame, now=self.now))
             if self.engine.done:
                 return
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from copy import deepcopy
 import json
+import logging
 import os
 from pathlib import Path
 import sys
@@ -15,12 +16,13 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from PIL import Image, ImageDraw, ImageTk
 
-from .calibration import Template, bounds_are_valid, inspect, restore_draft
+from .calibration import Binding, Template, Viewport, bounds_are_valid, inspect, restore_draft
 from .desktop import Desktop, InputArbiter, Target, capture_pixels, configure_dpi
 from .engine import Engine, Worker
 from .journal import Journal
+from .mock_interface import MOCK_INTERFACE
 from .mock import RangeWindow, SCENARIOS
-from .profile import KINDS, MAX_PROFILE, new_profile, read_json, save_profile, validate, write_bytes, write_json
+from .profile import FIELDS, KINDS, MAX_PROFILE, new_profile, read_json, save_profile, validate, write_bytes, write_json
 from .recorder import Recorder
 from .visual import Frame, SIZE, recognize
 
@@ -222,6 +224,10 @@ class App:
                                ("Undo", lambda: self.history_edit("undo")), ("Redo", lambda: self.history_edit("redo")),
                                ("Record clicks", self.record_start), ("Review recording", self.record_review)):
             self.button(toolbar, label, command)
+        tools = ttk.Frame(page)
+        tools.pack(fill="x")
+        self.button(tools, "Strategy setup", self.edit_setup)
+        self.button(tools, "Add recurring rule", lambda: self.inspect_action(create=True, rules=True))
         ttk.Label(page, textvariable=self.record_note, style="Muted.TLabel").pack(anchor="w")
         ttk.Label(page, textvariable=self.editor_note, wraplength=1050, style="Accent.TLabel").pack(anchor="w", pady=(4, 5))
         pane = ttk.Panedwindow(page, orient="horizontal")
@@ -250,12 +256,16 @@ class App:
         row = ttk.Frame(page)
         row.pack(fill="x")
         ttk.Label(row, text="Marker name").pack(side="left", padx=(0, 8))
-        self.marker = ttk.Entry(row, width=24)
+        self.marker = ttk.Entry(row, width=18)
         self.marker.insert(0, "placement-a")
         self.marker.pack(side="left")
         self.marker_mode = tk.StringVar(value="Point")
         ttk.Combobox(row, textvariable=self.marker_mode, values=("Point","Region"), state="readonly", width=12).pack(side="left", padx=8)
         ttk.Label(row, text="Click the preview to mark a point, or click two corners for a region.", style="Muted.TLabel").pack(side="left")
+        runtime_row = ttk.Frame(page)
+        runtime_row.pack(fill="x")
+        self.button(runtime_row,"Bind saved draft",self.bind_calibration)
+        self.button(runtime_row,"Check runtime calibration",self.check_runtime_calibration)
         ttk.Label(page, textvariable=self.cal_note, style="Accent.TLabel", wraplength=1050).pack(anchor="w", pady=(4, 8))
         self.cal_canvas = tk.Canvas(page, background=SURFACE, highlightthickness=0, width=690, height=370)
         self.cal_canvas.pack(fill="both", expand=True)
@@ -341,9 +351,12 @@ class App:
         if clear:
             self.editor.edit_reset()
         self.actions.delete(*self.actions.get_children())
-        for index, action in enumerate(profile.get("actions", [])):
-            self.actions.insert("", "end", iid=str(index), values=(action["id"], action["kind"],
-                               f"{action.get('earliest', 1)}–{action.get('latest', 40)}"))
+        for collection in ("actions","rules"):
+            for index, action in enumerate(profile.get(collection, [])):
+                rule = collection == "rules"
+                self.actions.insert("", "end", iid=f"r{index}" if rule else str(index),
+                                    values=(action["id"], f"Rule · {action['kind']}" if rule else action["kind"],
+                                            f"{action.get('earliest', 1)}–{action.get('latest', 40)}"))
 
     def editor_data(self):
         data = json.loads(self.editor.get("1.0", "end"))
@@ -454,6 +467,9 @@ class App:
         except (ValueError, RecursionError) as error:
             self.editor_note.set(str(error).split("\n")[0])
             return
+        if selection[0].startswith("r"):
+            self.editor_note.set("Recurring rules use priority. Edit the rule to change it.")
+            return
         index = int(selection[0])
         if index >= len(data["actions"]) or not 0 <= index+offset < len(data["actions"]):
             return
@@ -467,7 +483,7 @@ class App:
         self.actions.selection_set(str(index+offset))
         self.save_editor(silent=True)
 
-    def inspect_action(self, create=False):
+    def inspect_action(self, create=False, rules=False):
         selection = self.actions.selection()
         if not create and not selection:
             self.editor_note.set("Select an action to inspect its conditions and expected outcome.")
@@ -477,16 +493,20 @@ class App:
         except (ValueError, RecursionError) as error:
             self.editor_note.set(str(error).split("\n")[0])
             return
-        index = len(data["actions"]) if create else int(selection[0])
-        if not create and index >= len(data["actions"]):
+        rules = rules if create else selection[0].startswith("r")
+        collection = "rules" if rules else "actions"
+        index = len(data[collection]) if create else int(selection[0].lstrip("r"))
+        if not create and index >= len(data[collection]):
             return
         item = ({
             "id":f"action-{uuid4().hex[:8]}", "kind":"wait", "target":None, "params":{},
             "after":[], "when":{}, "verify":{"field":"wave","op":"ge","value":1},
             "earliest":1, "latest":40, "timeout_ms":2200, "retry":"observe", "late":"stop",
-        } if create else data["actions"][index])
+        } if create else data[collection][index])
+        if create and rules:
+            item.update(priority=50, cooldown_ms=0)
         dialog = tk.Toplevel(self.root)
-        dialog.title("Action inspector")
+        dialog.title("Recurring rule inspector" if rules else "Action inspector")
         dialog.transient(self.root)
         dialog.minsize(620, 540)
         dialog.grab_set()
@@ -505,6 +525,10 @@ class App:
         ]
         json_fields = {"after","params","when","verify"}
         number_fields = {"earliest","latest","timeout_ms"}
+        if rules:
+            definitions.extend((("priority","Priority",()),("cooldown_ms","Cooldown (ms)",()),
+                                ("rotation","Rotation group",()),("spacing_ms","Rotation spacing (ms)",())))
+            number_fields.update(("priority","cooldown_ms","spacing_ms"))
         for row,(key,label,options) in enumerate(definitions):
             ttk.Label(form,text=label).grid(row=row,column=0,sticky="w",pady=4,padx=(0,10))
             raw = item.get(key)
@@ -519,7 +543,7 @@ class App:
         def apply(delete=False):
             try:
                 if delete:
-                    data["actions"].pop(index)
+                    data[collection].pop(index)
                 else:
                     update = dict(item)
                     for key, variable in variables.items():
@@ -527,25 +551,25 @@ class App:
                         if key in json_fields:
                             update[key] = json.loads(raw)
                         elif key in number_fields:
-                            update[key] = int(raw)
+                            update[key] = int(raw) if raw else None
                         elif key == "review" and not raw:
                             update.pop(key, None)
                         else:
                             update[key] = raw or None
                     if create:
-                        data["actions"].append(update)
+                        data[collection].append(update)
                     else:
-                        data["actions"][index] = update
+                        data[collection][index] = update
                 errors = validate(data)
                 if errors:
                     raise ValueError("\n".join(errors))
             except ValueError as error:
                 if delete:
-                    data["actions"].insert(index,item)
-                elif create and len(data["actions"]) > index:
-                    data["actions"].pop()
+                    data[collection].insert(index,item)
+                elif create and len(data[collection]) > index:
+                    data[collection].pop()
                 elif not create:
-                    data["actions"][index] = item
+                    data[collection][index] = item
                 messagebox.showerror("Action validation",str(error),parent=dialog)
                 return
             self.set_editor(data)
@@ -558,6 +582,95 @@ class App:
         if not create:
             self.button(controls,"Remove action",lambda:apply(delete=True))
         self.button(controls,"Cancel",dialog.destroy)
+        tools = ttk.Frame(form)
+        tools.grid(row=len(definitions)+1,column=0,columnspan=2,sticky="w")
+        preceding = data["actions"] if rules else data["actions"][:index]
+        self.button(tools,"Choose dependencies",lambda: self.choose_dependencies(dialog, variables["after"], preceding))
+        self.button(tools,"Add condition",lambda: self.add_condition(dialog,variables["when"]))
+        self.button(tools,"Add outcome condition",lambda: self.add_condition(dialog,variables["verify"]))
+
+    def edit_fields(self, parent, title, fields, apply):
+        dialog = tk.Toplevel(parent)
+        dialog.title(title)
+        dialog.transient(parent)
+        area = ttk.Frame(dialog, padding=16)
+        area.pack(fill="both",expand=True)
+        values = {}
+        for index,(key,label,value,choices) in enumerate(fields):
+            ttk.Label(area,text=label).grid(row=index,column=0,sticky="w",padx=(0,12),pady=4)
+            variable = tk.StringVar(value=value)
+            values[key] = variable
+            if choices:
+                entry = ttk.Combobox(area,textvariable=variable,values=choices,state="readonly",width=42)
+            else:
+                entry = ttk.Entry(area,textvariable=variable,width=44)
+            entry.grid(row=index,column=1,sticky="ew",pady=4)
+        def save():
+            try:
+                apply({key: value.get() for key,value in values.items()})
+            except (ValueError,OSError) as error:
+                messagebox.showerror(title,str(error),parent=dialog)
+                return
+            dialog.destroy()
+        row = ttk.Frame(area)
+        row.grid(row=len(fields),columnspan=2,sticky="w")
+        self.button(row,"Apply",save,True)
+        self.button(row,"Cancel",dialog.destroy)
+
+    def edit_setup(self):
+        try:
+            data = self.editor_data()
+        except ValueError as error:
+            self.editor_note.set(str(error))
+            return
+        keys = (("map","Map"),("mode","Mode"),("speed","Speed"),("calibration","Calibration ID"),
+                ("loadout","Loadout, comma separated"),("modifiers","Modifiers, comma separated"))
+        def apply(values):
+            for key in ("loadout","modifiers"):
+                values[key] = [name.strip() for name in values[key].split(",") if name.strip()]
+            values["speed"] = int(values["speed"])
+            data["setup"].update(values)
+            problems = validate(data)
+            if problems:
+                raise ValueError("\n".join(problems))
+            self.set_editor(data)
+            self.save_editor(silent=True)
+        self.edit_fields(self.root,"Strategy setup",[
+            (key,label,", ".join(data["setup"][key]) if key in ("loadout","modifiers") else str(data["setup"][key]),
+             ("1","2") if key=="speed" else ()) for key,label in keys], apply)
+
+    def choose_dependencies(self, parent, value, preceding):
+        dialog = tk.Toplevel(parent)
+        dialog.title("Preceding actions")
+        dialog.transient(parent)
+        selected = set(json.loads(value.get()))
+        choices = tk.Listbox(dialog, selectmode="multiple", width=46)
+        choices.pack(fill="both",expand=True,padx=12,pady=12)
+        for n,action in enumerate(preceding):
+            choices.insert("end",action["id"])
+            if action["id"] in selected:
+                choices.selection_set(n)
+        def apply():
+            value.set(json.dumps([preceding[index]["id"] for index in choices.curselection()]))
+            dialog.destroy()
+        self.button(dialog,"Apply",apply,True)
+
+    def add_condition(self, parent, destination):
+        def apply(values):
+            raw = values["value"]
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError:
+                parsed = raw
+            term = {"field":values["field"],"op":values["op"],"value":parsed}
+            existing = json.loads(destination.get())
+            join = values["join"]
+            destination.set(json.dumps({join:[existing,term]} if existing and join != "replace" else term))
+        self.edit_fields(parent,"Condition",[
+            ("field","Observation","wave",tuple(sorted(FIELDS))),
+            ("op","Comparison","ge",("eq","ge","le","in")),
+            ("value","Value","1",()), ("join","Combine with current condition","all",("all","any","replace")),
+        ],apply)
 
     def history_edit(self, direction):
         try:
@@ -570,7 +683,7 @@ class App:
             self.range.close()
         if not self.range or not self.range.alive():
             self.range = RangeWindow(self.root, self.scenario.get(), recording=self.record_click,
-                                     stop=self.stop, pause=self.pause)
+                                     stop=self.stop, pause=self.pause, focus_lost=self.record_focus_lost)
         self.range.window.lift()
         self.range.canvas.focus_force()
         self.update_target()
@@ -593,7 +706,7 @@ class App:
         self.record_mode = False
         try:
             # Validate the profile before opening or sending any input.
-            self.engine = Engine(profile, InputArbiter(None), self.journal, repeat=self.repeat.get())
+            self.engine = Engine(profile, InputArbiter(None), self.journal, interface=MOCK_INTERFACE, repeat=self.repeat.get())
             self.ensure_range(fresh=True)
             backend = Desktop(lambda: self.target)
             self.engine.arbiter.backend = backend
@@ -681,15 +794,19 @@ class App:
         self.record_mode = True
         self.record_count = 0
         self.ensure_range(fresh=True)
-        self.record_note.set("Recording clicks inside the offline range. Open Review recording to stop.")
+        self.record_note.set("Recording clicks and camera arrow keys in the offline range. Open Review recording to stop.")
 
-    def record_click(self, point, timestamp, image, *, before):
+    def record_focus_lost(self):
+        if self.recorder:
+            self.recorder.discard()
+
+    def record_click(self, point, timestamp, image, *, before, key=None):
         if not self.record_mode or self.children_changed() or self.range.canvas.focus_get() != self.range.canvas:
             return
-        self.recorder.event(point, timestamp, image, before)
+        self.recorder.event(point, timestamp, image, before, key=key)
         if not before:
             self.record_count = len(self.recorder.entries)
-            self.record_note.set(f"{self.record_count} recorded clicks • review to edit or add semantic drafts.")
+            self.record_note.set(f"{self.record_count} recorded inputs • review to edit or add semantic drafts.")
             if self.record_count == 60:
                 self.record_mode = False
 
@@ -701,10 +818,10 @@ class App:
         dialog = tk.Toplevel(self.root)
         dialog.title("Recording review")
         dialog.geometry("840x560")
-        view = self.table(dialog, (("Click",70),("Screen",160),("Classification",180),("Draft",330)))
+        view = self.table(dialog, (("Input",95),("Screen",160),("Classification",180),("Draft",330)))
         for entry in self.recorder.entries:
             draft = entry["draft"]
-            view.insert("", "end", iid=str(entry["id"]), values=(entry["id"], entry["state"],
+            view.insert("", "end", iid=str(entry["id"]), values=(f"{entry['id']} · {entry.get('control','left')}", entry["state"],
                         "Review needed" if draft else "Unclassified", f"{draft['kind']} {draft['target']}" if draft else ""))
         row = ttk.Frame(dialog, padding=6)
         row.pack(fill="x")
@@ -835,6 +952,79 @@ class App:
         self.cal_note.set(f"Restored {len(points)} points and {len(regions)} regions.")
         self.draw_calibration()
 
+    def bind_calibration(self):
+        source = filedialog.askopenfilename(parent=self.root,filetypes=[("Calibration JSON","*.json")])
+        if not source:
+            return
+        path = Path(source)
+        def apply(values):
+            from tempfile import TemporaryDirectory
+            import shutil
+            data = read_json(path)
+            restore_draft(path)
+            controls = {}
+            for row in values["controls"].split(","):
+                if row.strip():
+                    name, point = row.split("=",1)
+                    controls[name.strip()] = point.strip()
+            data["runtime"] = {
+                "id":values["id"],
+                "viewport":{"dpi":int(values["dpi"]),"mode":values["mode"],"language":values["language"],
+                            "ui_scale_percent":int(values["scale"])},
+                "landmarks":[part.strip() for part in values["anchors"].split(",") if part.strip()],
+                "templates":[part.strip() for part in values["templates"].split(",") if part.strip()],
+                "controls":controls,
+            }
+            with TemporaryDirectory() as temp:
+                copy = Path(temp)/"calibration.json"
+                shutil.copyfile(path.parent/"reference.png",copy.parent/"reference.png")
+                write_json(copy,data)
+                binding = Binding.load(copy)
+            write_json(path,data,backup=True)
+            self.cal_note.set(f"Validated {binding.id}. Available for passive comparison.")
+        self.edit_fields(self.root,"Bind runtime calibration",[
+            ("id","Calibration ID","",()),("dpi","Measured DPI","96",()),
+            ("mode","Display mode","windowed",("windowed","fullscreen")),
+            ("language","UI language","en",()),("scale","UI scale (%)","100",()),
+            ("anchors","Landmark regions (comma separated)","",()),
+            ("templates","Observation regions (comma separated)","",()),
+            ("controls","Control=point bindings (comma separated)","",()),
+        ],apply)
+
+    def check_runtime_calibration(self):
+        source = filedialog.askopenfilename(parent=self.root,filetypes=[("Calibration JSON","*.json")])
+        if not source:
+            return
+        try:
+            binding = Binding.load(Path(source))
+        except (ValueError,OSError,Image.DecompressionBombError) as error:
+            self.cal_note.set(str(error))
+            return
+        frame_path = filedialog.askopenfilename(parent=self.root,filetypes=[("Current screenshot","*.png *.jpg *.jpeg")])
+        if not frame_path:
+            return
+
+        def apply(values):
+            with Image.open(frame_path) as image:
+                if image.size != binding.viewport.size:
+                    raise ValueError("Screenshot size differs from the binding.")
+                current = image.convert("RGB")
+            stamp = time.monotonic()
+            frame = Frame(1,stamp,current,(0,0,*current.size))
+            viewport = Viewport(current.size,int(values["dpi"]),values["mode"],values["language"],int(values["scale"]))
+            readings = binding.observe(frame,viewport,now=stamp)
+            if readings is None:
+                self.cal_note.set(f"{binding.id}: viewport or landmark evidence did not match.")
+                return
+            self.cal_note.set(f"{binding.id}: landmarks matched. " +
+                              ", ".join(f"{key} {'matched' if value.value else 'mismatch'}"
+                                        for key,value in readings.items()))
+
+        self.edit_fields(self.root,"Current screenshot settings",[
+            ("dpi","Observed DPI","",()), ("mode","Display mode","windowed",("windowed","fullscreen")),
+            ("language","UI language","",()), ("scale","UI scale (%)","",()),
+        ],apply)
+
     def compare_calibration(self):
         if not self.calibration or not self.cal_regions:
             self.cal_note.set("Mark a reference region before comparing a second screenshot.")
@@ -959,5 +1149,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     configure_dpi()
     root = tk.Tk()
+
+    def report_callback(exc_type, exc, trace):
+        logging.error("Desktop callback failed", exc_info=(exc_type, exc, trace))
+
+    root.report_callback_exception = report_callback
     App(root, args.data_dir)
     root.mainloop()

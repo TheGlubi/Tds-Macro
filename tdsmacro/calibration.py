@@ -82,3 +82,130 @@ def markers(values, length):
             raise ValueError("Invalid calibration marker.")
         result[name] = tuple(coordinates)
     return result
+
+
+@dataclass(frozen=True)
+class Viewport:
+    size: tuple[int, int]
+    dpi: int
+    mode: str
+    language: str
+    ui_scale_percent: int
+
+    def __post_init__(self):
+        if (len(self.size) != 2 or any(type(n) is not int or not 1 <= n <= 8192 for n in self.size)
+                or type(self.dpi) is not int or not 48 <= self.dpi <= 480
+                or self.mode not in ("windowed", "fullscreen")
+                or not isinstance(self.language, str) or not 1 <= len(self.language) <= 24
+                or type(self.ui_scale_percent) is not int or not 25 <= self.ui_scale_percent <= 400):
+            raise ValueError("Invalid viewport size, DPI, window mode, language or UI scale.")
+
+
+@dataclass(frozen=True)
+class Binding:
+    id: str
+    viewport: Viewport
+    reference: Image.Image
+    landmarks: tuple[Template, ...]
+    templates: tuple[Template, ...]
+    points: dict
+    regions: dict
+    controls: dict
+
+    @classmethod
+    def load(cls, path):
+        from .profile import identifier
+        data = read_json(path)
+        reference, points, regions = restore_draft(path)
+        bindings = data.get("runtime")
+        if not isinstance(bindings, dict) or not identifier(bindings.get("id")):
+            raise ValueError("Bind the draft to a named runtime calibration first.")
+        try:
+            viewport = Viewport(tuple(data["size"]), **bindings["viewport"])
+        except (KeyError, TypeError) as error:
+            raise ValueError("Runtime calibration needs explicit viewport settings.") from error
+
+        def group(key, minimum):
+            values = bindings.get(key)
+            if (not isinstance(values, list) or len(values) < minimum
+                    or any(not isinstance(name, str) or name not in regions for name in values)
+                    or len(values) != len(set(values))):
+                raise ValueError(f"Bind at least {minimum} distinct named regions as {key}.")
+            return tuple(Template(name, regions[name]) for name in values)
+
+        anchors = group("landmarks", 2)
+        templates = group("templates", 1)
+        first, second = (item.bounds for item in anchors[:2])
+        if max(first[0],second[0]) < min(first[2],second[2]) and max(first[1],second[1]) < min(first[3],second[3]):
+            raise ValueError("Choose separate, non-overlapping landmark regions.")
+        if set(t.name for t in anchors) & set(t.name for t in templates):
+            raise ValueError("Landmarks and observation templates must use distinct regions.")
+        controls = bindings.get("controls", {})
+        if not isinstance(controls, dict) or any(not identifier(key) or not isinstance(name, str) or name not in points
+                                                  for key,name in controls.items()):
+            raise ValueError("Controls must bind semantic names to named points.")
+        return cls(bindings["id"], viewport, reference, anchors, templates,
+                   points, regions, {key: points[name] for key,name in controls.items()})
+
+    def observe(self, frame, viewport, *, now=None):
+        """Reject mismatched geometry and missing or mismatched landmark evidence."""
+        if (viewport != self.viewport or frame.image.size != self.viewport.size
+                or (frame.bounds[2]-frame.bounds[0],frame.bounds[3]-frame.bounds[1]) != self.viewport.size):
+            return None
+        landmarks = inspect(self.reference, frame, self.landmarks, now=now)
+        if not all(reading.value is True for reading in landmarks.values()):
+            return None
+        return inspect(self.reference, frame, self.templates, now=now)
+
+    def bind(self, interface, viewport, read_observation):
+        """Adapt a supported interface with validated runtime data and a semantic decoder."""
+        from dataclasses import replace
+        from .visual import Observation
+
+        def observe(frame):
+            readings = self.observe(frame, viewport())
+            if readings is None:
+                return Observation(frame, {}, frozenset())
+            return read_observation(frame, readings)
+
+        return replace(interface, calibration=self.id, placements=self.points,
+                       controls=self.controls, observe=observe, dispatch_allowed=False)
+
+
+class SemanticDecoder:
+    """Map calibrated screenshot evidence to engine readings without sending input."""
+
+    def __init__(self, states, fields, buttons):
+        self.states = states
+        self.fields = fields
+        self.buttons = buttons
+
+    def __call__(self, frame, evidence):
+        from .visual import Observation
+        values = {}
+
+        def choose(choices):
+            matches = []
+            for value, names in choices.items():
+                readings = [evidence.get(name) for name in names]
+                if readings and all(reading is not None and reading.value is True for reading in readings):
+                    matches.append((value, readings))
+            if len(matches) != 1:
+                return Reading(None,frame.id,frame.timestamp,(0,0,*frame.image.size),"calibration.semantic.v1",0)
+            value, readings = matches[0]
+            boxes = [reading.region for reading in readings]
+            region = (min(box[0] for box in boxes),min(box[1] for box in boxes),
+                      max(box[2] for box in boxes),max(box[3] for box in boxes))
+            return Reading(value,frame.id,frame.timestamp,region,"calibration.semantic.v1",
+                           min(reading.quality for reading in readings))
+
+        values["state"] = choose(self.states)
+        state = values["state"].value
+        visible = set()
+        if state is not None:
+            for field, choices in self.fields.get(state, {}).items():
+                values[field] = choose(choices)
+            for control, regions in self.buttons.get(state, {}).items():
+                if regions and all(name in evidence and evidence[name].value is True for name in regions):
+                    visible.add(control)
+        return Observation(frame,values,frozenset(visible))

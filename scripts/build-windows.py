@@ -61,6 +61,12 @@ def package(output, runtime, wheel):
             shutil.copyfile(ROOT/file, bundle/file)
         launcher = '@echo off\r\ncd /d "%~dp0"\r\nstart "" "%~dp0python\\pythonw.exe" -m tdsmacro\r\n'
         (bundle/"Start TDS Macro.cmd").write_bytes(launcher.encode("ascii"))
+        diagnostic = (
+            '@echo off\r\nsetlocal\r\ncd /d "%~dp0"\r\n'
+            '"%~dp0python\\python.exe" -m tdsmacro %*\r\n'
+            'if errorlevel 1 pause\r\n'
+        )
+        (bundle/"Diagnose TDS Macro.cmd").write_bytes(diagnostic.encode("ascii"))
         if not (bundle/"python"/"DLLs"/"_tkinter.pyd").exists():
             raise ValueError("Windows runtime does not include Tk.")
         name = shutil.make_archive(str(output.with_suffix("")), "zip", work, bundle.name)

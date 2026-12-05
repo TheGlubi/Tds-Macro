@@ -103,6 +103,11 @@ def run(directory):
             press(center(POSITIONS["A"]))
             assert screen().get("tower_A") == 1
             assert any(entry["draft"] and entry["draft"]["kind"] == "place" for entry in app.recorder.entries)
+            app.range.canvas.event_generate("<KeyPress-Left>")
+            render()
+            assert screen().get("camera") == "Rear"
+            assert any(entry["kind"] == "keyboard" and entry["draft"] and entry["draft"]["kind"] == "camera"
+                       for entry in app.recorder.entries)
         finally:
             desktop.close()
         print("Editor, action inspector, import/export, draft recovery, calibration and recorded placement passed.")

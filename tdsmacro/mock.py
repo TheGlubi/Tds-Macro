@@ -281,7 +281,7 @@ class Range:
 
 
 class RangeWindow:
-    def __init__(self, root, scenario, recording=None, stop=None, pause=None):
+    def __init__(self, root, scenario, recording=None, stop=None, pause=None, focus_lost=None):
         self.model = Range(scenario)
         self.window = tk.Toplevel(root)
         self.window.title("TDS Macro — Offline Range")
@@ -292,6 +292,10 @@ class RangeWindow:
         self.item = self.canvas.create_image(0, 0, anchor="nw")
         self.recording = recording
         self.canvas.bind("<ButtonRelease-1>", self.click)
+        for key in ("Left","Right"):
+            self.canvas.bind(f"<KeyPress-{key}>",self.camera_key)
+        if focus_lost:
+            self.canvas.bind("<FocusOut>",lambda _event: focus_lost())
         if stop:
             self.window.bind("<F8>", lambda _event: stop())
         if pause:
@@ -316,6 +320,18 @@ class RangeWindow:
         self.refresh_image(now)
         if self.recording:
             self.recording(point, now, self.model.render(now), before=False)
+
+    def camera_key(self, event):
+        now = time.monotonic()
+        if self.model.state != "InMatch":
+            return
+        if self.recording:
+            self.recording(None,now,self.model.render(now),before=True,key=event.keysym)
+        left, top, right, bottom = CONTROLS["camera"]
+        self.model.click(((left+right)//2,(top+bottom)//2),now)
+        self.refresh_image(now)
+        if self.recording:
+            self.recording(None,now,self.model.render(now),before=False,key=event.keysym)
 
     def refresh_image(self, now):
         self.image = ImageTk.PhotoImage(self.model.render(now), master=self.canvas)

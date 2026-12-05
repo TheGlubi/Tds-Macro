@@ -4,7 +4,7 @@ TDS Macro is a local desktop strategy editor and offline automation test applica
 
 ## Launch
 
-**Windows x64 portable build (Windows 11 target).** Download the [portable ZIP](releases/TDS-Macro-win-x64.zip). Extract the complete `TDS-Macro` folder from the ZIP and double-click **Start TDS Macro.cmd**. Python, Tk and Pillow are bundled. The ZIP was assembled and verified in Linux. Windows launch and Windows input still need execution on a Windows machine.
+**Windows x64 portable build (Windows 11 target).** Download the [portable ZIP](releases/TDS-Macro-win-x64.zip). Extract the complete `TDS-Macro` folder from the ZIP and double-click **Start TDS Macro.cmd**. Python, Tk and Pillow are bundled. The ZIP was assembled and verified in Linux. Windows launch and Windows input still need execution on a Windows machine. For startup failures, run **Diagnose TDS Macro.cmd** from a terminal.
 
 **From source.** Use Python 3.12 on Linux x86-64 with Tk and an X11 display, or Python 3.13 x64 with Tk on Windows.
 
@@ -44,4 +44,6 @@ Local data is stored in `%LOCALAPPDATA%\TDS Macro` on Windows and `$XDG_DATA_HOM
 - [Profile format](docs/profiles.md)
 - [Calibration and recording](docs/calibration.md)
 - [Rules review](docs/rules-review.md)
-- [Acceptance and current limits](docs/acceptance.md)
+- [Continuation acceptance matrix](docs/continuation.md)
+- [Windows validation procedure](docs/windows-validation.md)
+- [Baseline acceptance evidence](docs/acceptance.md)

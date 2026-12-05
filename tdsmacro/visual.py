@@ -175,6 +175,17 @@ def recognize(frame, now=None):
     return Observation(frame, readings, buttons)
 
 
+@dataclass(frozen=True)
+class NumberRange:
+    """Inclusive bounds from a display with a verified rounding convention."""
+    lower: int
+    upper: int
+
+    def __post_init__(self):
+        if type(self.lower) is not int or type(self.upper) is not int or not 0 <= self.lower <= self.upper:
+            raise ValueError("Invalid numeric observation bounds.")
+
+
 def quantify_number(text, *, step=None):
     """Inclusive interval. Accept rounded values only with a verified step."""
     import re

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "teehee-v1-commander",
-  "revision": 1,
+  "revision": 2,
   "name": "Teehee v1 • Commander",
   "provenance": "Teehee - v1 tab, Commander branch. Transcription from the approved implementation handoff.",
   "sources": [
@@ -31,7 +31,14 @@
     "excluded_modifiers": [
       "Limitation Makes Creativity"
     ],
-    "consumables": {}
+    "consumables": {},
+    "live_operation": {
+      "repeat": [
+        "Victory",
+        "Defeat"
+      ],
+      "disconnect": "fresh-match"
+    }
   },
   "towers": {
     "front_operator-01": {
@@ -157,24 +164,2755 @@
   },
   "actions": [
     {
-      "id": "dj-red",
+      "id": "place-front_operator-01",
+      "kind": "place",
+      "target": "front_operator-01",
+      "params": {},
+      "after": [],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify whether the first three placements and level-2 upgrades interleave, and verify their exact wave eligibility."
+    },
+    {
+      "id": "place-front_operator-02",
+      "kind": "place",
+      "target": "front_operator-02",
+      "params": {},
+      "after": [
+        "place-front_operator-01"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify whether the first three placements and level-2 upgrades interleave, and verify their exact wave eligibility."
+    },
+    {
+      "id": "place-front_operator-03",
+      "kind": "place",
+      "target": "front_operator-03",
+      "params": {},
+      "after": [
+        "place-front_operator-02"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify whether the first three placements and level-2 upgrades interleave, and verify their exact wave eligibility."
+    },
+    {
+      "id": "upgrade-front_operator-01-2",
+      "kind": "upgrade",
+      "target": "front_operator-01",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "place-front_operator-03"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify whether the first three placements and level-2 upgrades interleave, and verify their exact wave eligibility."
+    },
+    {
+      "id": "upgrade-front_operator-02-2",
+      "kind": "upgrade",
+      "target": "front_operator-02",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "upgrade-front_operator-01-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify whether the first three placements and level-2 upgrades interleave, and verify their exact wave eligibility."
+    },
+    {
+      "id": "upgrade-front_operator-03-2",
+      "kind": "upgrade",
+      "target": "front_operator-03",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "upgrade-front_operator-02-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify whether the first three placements and level-2 upgrades interleave, and verify their exact wave eligibility."
+    },
+    {
+      "id": "place-front_operator-04",
+      "kind": "place",
+      "target": "front_operator-04",
+      "params": {},
+      "after": [
+        "upgrade-front_operator-03-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-04-2",
+      "kind": "upgrade",
+      "target": "front_operator-04",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "place-front_operator-04"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-front_operator-05",
+      "kind": "place",
+      "target": "front_operator-05",
+      "params": {},
+      "after": [
+        "upgrade-front_operator-04-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-05-2",
+      "kind": "upgrade",
+      "target": "front_operator-05",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "place-front_operator-05"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-front_operator-06",
+      "kind": "place",
+      "target": "front_operator-06",
+      "params": {},
+      "after": [
+        "upgrade-front_operator-05-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-06-2",
+      "kind": "upgrade",
+      "target": "front_operator-06",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "place-front_operator-06"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-front_operator-07",
+      "kind": "place",
+      "target": "front_operator-07",
+      "params": {},
+      "after": [
+        "upgrade-front_operator-06-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-07-2",
+      "kind": "upgrade",
+      "target": "front_operator-07",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "place-front_operator-07"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-front_operator-08",
+      "kind": "place",
+      "target": "front_operator-08",
+      "params": {},
+      "after": [
+        "upgrade-front_operator-07-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-08-2",
+      "kind": "upgrade",
+      "target": "front_operator-08",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "place-front_operator-08"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-front_operator-09",
+      "kind": "place",
+      "target": "front_operator-09",
+      "params": {},
+      "after": [
+        "upgrade-front_operator-08-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-09-2",
+      "kind": "upgrade",
+      "target": "front_operator-09",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "place-front_operator-09"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-front_operator-10",
+      "kind": "place",
+      "target": "front_operator-10",
+      "params": {},
+      "after": [
+        "upgrade-front_operator-09-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-10-2",
+      "kind": "upgrade",
+      "target": "front_operator-10",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "place-front_operator-10"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-front_operator-11",
+      "kind": "place",
+      "target": "front_operator-11",
+      "params": {},
+      "after": [
+        "upgrade-front_operator-10-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-11-2",
+      "kind": "upgrade",
+      "target": "front_operator-11",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "place-front_operator-11"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-front_operator-12",
+      "kind": "place",
+      "target": "front_operator-12",
+      "params": {},
+      "after": [
+        "upgrade-front_operator-11-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-12-2",
+      "kind": "upgrade",
+      "target": "front_operator-12",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "place-front_operator-12"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-front_operator-13",
+      "kind": "place",
+      "target": "front_operator-13",
+      "params": {},
+      "after": [
+        "upgrade-front_operator-12-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-13-2",
+      "kind": "upgrade",
+      "target": "front_operator-13",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "place-front_operator-13"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-front_operator-14",
+      "kind": "place",
+      "target": "front_operator-14",
+      "params": {},
+      "after": [
+        "upgrade-front_operator-13-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-14-2",
+      "kind": "upgrade",
+      "target": "front_operator-14",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "place-front_operator-14"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-dj-01",
+      "kind": "place",
+      "target": "dj-01",
+      "params": {},
+      "after": [
+        "upgrade-front_operator-14-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "dj-green",
       "kind": "track",
       "target": "dj-01",
       "params": {
-        "value": "Red"
+        "value": "Green"
       },
-      "after": [],
+      "after": [
+        "place-dj-01"
+      ],
       "when": {},
       "verify": {
         "field": "track",
         "op": "eq",
-        "value": "Red"
+        "value": "Green"
       },
-      "earliest": 25,
-      "latest": 25,
+      "earliest": 1,
+      "latest": 21,
       "timeout_ms": 2200,
       "retry": "observe",
       "late": "stop"
+    },
+    {
+      "id": "upgrade-dj-01-3",
+      "kind": "upgrade",
+      "target": "dj-01",
+      "params": {
+        "level": 3
+      },
+      "after": [
+        "dj-green"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 3
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-01-4",
+      "kind": "upgrade",
+      "target": "front_operator-01",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-dj-01-3"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-02-4",
+      "kind": "upgrade",
+      "target": "front_operator-02",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-front_operator-01-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-03-4",
+      "kind": "upgrade",
+      "target": "front_operator-03",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-front_operator-02-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-04-4",
+      "kind": "upgrade",
+      "target": "front_operator-04",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-front_operator-03-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-05-4",
+      "kind": "upgrade",
+      "target": "front_operator-05",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-front_operator-04-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-06-4",
+      "kind": "upgrade",
+      "target": "front_operator-06",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-front_operator-05-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-07-4",
+      "kind": "upgrade",
+      "target": "front_operator-07",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-front_operator-06-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-08-4",
+      "kind": "upgrade",
+      "target": "front_operator-08",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-front_operator-07-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-09-4",
+      "kind": "upgrade",
+      "target": "front_operator-09",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-front_operator-08-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-10-4",
+      "kind": "upgrade",
+      "target": "front_operator-10",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-front_operator-09-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-11-4",
+      "kind": "upgrade",
+      "target": "front_operator-11",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-front_operator-10-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-12-4",
+      "kind": "upgrade",
+      "target": "front_operator-12",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-front_operator-11-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-13-4",
+      "kind": "upgrade",
+      "target": "front_operator-13",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-front_operator-12-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-14-4",
+      "kind": "upgrade",
+      "target": "front_operator-14",
+      "params": {
+        "level": 4
+      },
+      "after": [
+        "upgrade-front_operator-13-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 4
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-dj-01-max",
+      "kind": "upgrade",
+      "target": "dj-01",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-14-4"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 1,
+      "latest": 21,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-commander-01",
+      "kind": "place",
+      "target": "commander-01",
+      "params": {},
+      "after": [
+        "upgrade-dj-01-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-commander-01-2",
+      "kind": "upgrade",
+      "target": "commander-01",
+      "params": {
+        "level": 2
+      },
+      "after": [
+        "place-commander-01"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 2
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-01-5",
+      "kind": "upgrade",
+      "target": "front_operator-01",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-commander-01-2"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-02-5",
+      "kind": "upgrade",
+      "target": "front_operator-02",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-front_operator-01-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-03-5",
+      "kind": "upgrade",
+      "target": "front_operator-03",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-front_operator-02-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-04-5",
+      "kind": "upgrade",
+      "target": "front_operator-04",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-front_operator-03-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-05-5",
+      "kind": "upgrade",
+      "target": "front_operator-05",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-front_operator-04-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-06-5",
+      "kind": "upgrade",
+      "target": "front_operator-06",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-front_operator-05-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-07-5",
+      "kind": "upgrade",
+      "target": "front_operator-07",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-front_operator-06-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-08-5",
+      "kind": "upgrade",
+      "target": "front_operator-08",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-front_operator-07-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-09-5",
+      "kind": "upgrade",
+      "target": "front_operator-09",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-front_operator-08-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-10-5",
+      "kind": "upgrade",
+      "target": "front_operator-10",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-front_operator-09-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-11-5",
+      "kind": "upgrade",
+      "target": "front_operator-11",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-front_operator-10-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-12-5",
+      "kind": "upgrade",
+      "target": "front_operator-12",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-front_operator-11-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-13-5",
+      "kind": "upgrade",
+      "target": "front_operator-13",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-front_operator-12-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-14-5",
+      "kind": "upgrade",
+      "target": "front_operator-14",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "upgrade-front_operator-13-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-rear_operator-01",
+      "kind": "place",
+      "target": "rear_operator-01",
+      "params": {},
+      "after": [
+        "upgrade-front_operator-14-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-rear_operator-01-5",
+      "kind": "upgrade",
+      "target": "rear_operator-01",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "place-rear_operator-01"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-rear_operator-02",
+      "kind": "place",
+      "target": "rear_operator-02",
+      "params": {},
+      "after": [
+        "upgrade-rear_operator-01-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-rear_operator-02-5",
+      "kind": "upgrade",
+      "target": "rear_operator-02",
+      "params": {
+        "level": 5
+      },
+      "after": [
+        "place-rear_operator-02"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 5
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-shotgunner-01",
+      "kind": "place",
+      "target": "shotgunner-01",
+      "params": {},
+      "after": [
+        "upgrade-rear_operator-02-5"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify placement and order from the diagram."
+    },
+    {
+      "id": "upgrade-shotgunner-01-guide",
+      "kind": "upgrade",
+      "target": "shotgunner-01",
+      "params": {
+        "level": null
+      },
+      "after": [
+        "place-shotgunner-01"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 3
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Bind which Shotgunners reach level 3 or 4 and whether all level-3 upgrades precede level 4."
+    },
+    {
+      "id": "place-shotgunner-02",
+      "kind": "place",
+      "target": "shotgunner-02",
+      "params": {},
+      "after": [
+        "upgrade-shotgunner-01-guide"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify placement and order from the diagram."
+    },
+    {
+      "id": "upgrade-shotgunner-02-guide",
+      "kind": "upgrade",
+      "target": "shotgunner-02",
+      "params": {
+        "level": null
+      },
+      "after": [
+        "place-shotgunner-02"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 3
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Bind which Shotgunners reach level 3 or 4 and whether all level-3 upgrades precede level 4."
+    },
+    {
+      "id": "place-shotgunner-03",
+      "kind": "place",
+      "target": "shotgunner-03",
+      "params": {},
+      "after": [
+        "upgrade-shotgunner-02-guide"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify placement and order from the diagram."
+    },
+    {
+      "id": "upgrade-shotgunner-03-guide",
+      "kind": "upgrade",
+      "target": "shotgunner-03",
+      "params": {
+        "level": null
+      },
+      "after": [
+        "place-shotgunner-03"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 3
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Bind which Shotgunners reach level 3 or 4 and whether all level-3 upgrades precede level 4."
+    },
+    {
+      "id": "place-shotgunner-04",
+      "kind": "place",
+      "target": "shotgunner-04",
+      "params": {},
+      "after": [
+        "upgrade-shotgunner-03-guide"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify placement and order from the diagram."
+    },
+    {
+      "id": "upgrade-shotgunner-04-guide",
+      "kind": "upgrade",
+      "target": "shotgunner-04",
+      "params": {
+        "level": null
+      },
+      "after": [
+        "place-shotgunner-04"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 3
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Bind which Shotgunners reach level 3 or 4 and whether all level-3 upgrades precede level 4."
+    },
+    {
+      "id": "place-shotgunner-05",
+      "kind": "place",
+      "target": "shotgunner-05",
+      "params": {},
+      "after": [
+        "upgrade-shotgunner-04-guide"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify placement and order from the diagram."
+    },
+    {
+      "id": "upgrade-shotgunner-05-guide",
+      "kind": "upgrade",
+      "target": "shotgunner-05",
+      "params": {
+        "level": null
+      },
+      "after": [
+        "place-shotgunner-05"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 3
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Bind which Shotgunners reach level 3 or 4 and whether all level-3 upgrades precede level 4."
+    },
+    {
+      "id": "place-shotgunner-06",
+      "kind": "place",
+      "target": "shotgunner-06",
+      "params": {},
+      "after": [
+        "upgrade-shotgunner-05-guide"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify placement and order from the diagram."
+    },
+    {
+      "id": "upgrade-shotgunner-06-guide",
+      "kind": "upgrade",
+      "target": "shotgunner-06",
+      "params": {
+        "level": null
+      },
+      "after": [
+        "place-shotgunner-06"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 3
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Bind which Shotgunners reach level 3 or 4 and whether all level-3 upgrades precede level 4."
+    },
+    {
+      "id": "place-shotgunner-07",
+      "kind": "place",
+      "target": "shotgunner-07",
+      "params": {},
+      "after": [
+        "upgrade-shotgunner-06-guide"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify placement and order from the diagram."
+    },
+    {
+      "id": "upgrade-shotgunner-07-guide",
+      "kind": "upgrade",
+      "target": "shotgunner-07",
+      "params": {
+        "level": null
+      },
+      "after": [
+        "place-shotgunner-07"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 3
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Bind which Shotgunners reach level 3 or 4 and whether all level-3 upgrades precede level 4."
+    },
+    {
+      "id": "place-shotgunner-08",
+      "kind": "place",
+      "target": "shotgunner-08",
+      "params": {},
+      "after": [
+        "upgrade-shotgunner-07-guide"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify placement and order from the diagram."
+    },
+    {
+      "id": "upgrade-shotgunner-08-guide",
+      "kind": "upgrade",
+      "target": "shotgunner-08",
+      "params": {
+        "level": null
+      },
+      "after": [
+        "place-shotgunner-08"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 3
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Bind which Shotgunners reach level 3 or 4 and whether all level-3 upgrades precede level 4."
+    },
+    {
+      "id": "place-shotgunner-09",
+      "kind": "place",
+      "target": "shotgunner-09",
+      "params": {},
+      "after": [
+        "upgrade-shotgunner-08-guide"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify placement and order from the diagram."
+    },
+    {
+      "id": "upgrade-shotgunner-09-guide",
+      "kind": "upgrade",
+      "target": "shotgunner-09",
+      "params": {
+        "level": null
+      },
+      "after": [
+        "place-shotgunner-09"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 3
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Bind which Shotgunners reach level 3 or 4 and whether all level-3 upgrades precede level 4."
+    },
+    {
+      "id": "upgrade-front_operator-01-max",
+      "kind": "upgrade",
+      "target": "front_operator-01",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-shotgunner-09-guide"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-02-max",
+      "kind": "upgrade",
+      "target": "front_operator-02",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-01-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-03-max",
+      "kind": "upgrade",
+      "target": "front_operator-03",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-02-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-04-max",
+      "kind": "upgrade",
+      "target": "front_operator-04",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-03-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-05-max",
+      "kind": "upgrade",
+      "target": "front_operator-05",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-04-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-06-max",
+      "kind": "upgrade",
+      "target": "front_operator-06",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-05-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-07-max",
+      "kind": "upgrade",
+      "target": "front_operator-07",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-06-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-08-max",
+      "kind": "upgrade",
+      "target": "front_operator-08",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-07-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-09-max",
+      "kind": "upgrade",
+      "target": "front_operator-09",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-08-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-10-max",
+      "kind": "upgrade",
+      "target": "front_operator-10",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-09-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-11-max",
+      "kind": "upgrade",
+      "target": "front_operator-11",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-10-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-12-max",
+      "kind": "upgrade",
+      "target": "front_operator-12",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-11-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-13-max",
+      "kind": "upgrade",
+      "target": "front_operator-13",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-12-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-front_operator-14-max",
+      "kind": "upgrade",
+      "target": "front_operator-14",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-13-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-rear_operator-01-max",
+      "kind": "upgrade",
+      "target": "rear_operator-01",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-front_operator-14-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-rear_operator-02-max",
+      "kind": "upgrade",
+      "target": "rear_operator-02",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-rear_operator-01-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-commander-01-max",
+      "kind": "upgrade",
+      "target": "commander-01",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "upgrade-rear_operator-02-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-commander-02",
+      "kind": "place",
+      "target": "commander-02",
+      "params": {},
+      "after": [
+        "upgrade-commander-01-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-commander-02-max",
+      "kind": "upgrade",
+      "target": "commander-02",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "place-commander-02"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-commander-03",
+      "kind": "place",
+      "target": "commander-03",
+      "params": {},
+      "after": [
+        "upgrade-commander-02-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-commander-03-max",
+      "kind": "upgrade",
+      "target": "commander-03",
+      "params": {
+        "level": "max"
+      },
+      "after": [
+        "place-commander-03"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "field": "tower_max",
+        "op": "eq",
+        "value": true
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "place-juggernaut-01",
+      "kind": "place",
+      "target": "juggernaut-01",
+      "params": {},
+      "after": [
+        "upgrade-commander-03-max"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 0
+      },
+      "verify": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop"
+    },
+    {
+      "id": "upgrade-juggernaut-01-max",
+      "kind": "upgrade",
+      "target": "juggernaut-01",
+      "params": {
+        "level": "max",
+        "path": "Top"
+      },
+      "after": [
+        "place-juggernaut-01"
+      ],
+      "when": {
+        "field": "tower_level",
+        "op": "ge",
+        "value": 1
+      },
+      "verify": {
+        "all": [
+          {
+            "field": "tower_max",
+            "op": "eq",
+            "value": true
+          },
+          {
+            "field": "path",
+            "op": "eq",
+            "value": "Top"
+          }
+        ]
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "unresolved": "Verify the level at which the top path must be explicitly selected before committing an upgrade."
     },
     {
       "id": "juggernaut-first",
@@ -183,12 +2921,10 @@
       "params": {
         "value": "First"
       },
-      "after": [],
-      "when": {
-        "field": "selected",
-        "op": "eq",
-        "value": "juggernaut-01"
-      },
+      "after": [
+        "upgrade-juggernaut-01-max"
+      ],
+      "when": {},
       "verify": {
         "field": "targeting",
         "op": "eq",
@@ -343,14 +3079,83 @@
       "cooldown_ms": 0
     },
     {
-      "id": "support-caravan",
+      "id": "dj-red",
+      "kind": "track",
+      "target": "dj-01",
+      "params": {
+        "value": "Red"
+      },
+      "after": [
+        "place-dj-01"
+      ],
+      "when": {
+        "all": [
+          {
+            "field": "tower_level",
+            "op": "ge",
+            "value": 1
+          },
+          {
+            "field": "wave",
+            "op": "eq",
+            "value": 25
+          }
+        ]
+      },
+      "verify": {
+        "field": "track",
+        "op": "eq",
+        "value": "Red"
+      },
+      "earliest": 25,
+      "latest": 25,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 100,
+      "cooldown_ms": 0
+    },
+    {
+      "id": "call-to-arms-1",
       "kind": "ability",
       "target": "commander-01",
       "params": {
-        "ability": "caravan",
-        "cost": "unresolved"
+        "ability": "call"
       },
-      "after": [],
+      "after": [
+        "place-commander-01"
+      ],
+      "when": {
+        "field": "call_ready",
+        "op": "eq",
+        "value": true
+      },
+      "verify": {
+        "field": "call_ready",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 85,
+      "cooldown_ms": null,
+      "unresolved": "Measure successful activation, rotation spacing and cooldown evidence.",
+      "rotation": "call-to-arms",
+      "spacing_ms": null
+    },
+    {
+      "id": "support-caravan-1",
+      "kind": "ability",
+      "target": "commander-01",
+      "params": {
+        "ability": "caravan"
+      },
+      "after": [
+        "place-commander-01"
+      ],
       "when": {
         "field": "caravan_ready",
         "op": "eq",
@@ -361,13 +3166,239 @@
         "op": "eq",
         "value": false
       },
-      "earliest": 1,
+      "earliest": 22,
       "latest": 40,
       "timeout_ms": 2200,
       "retry": "observe",
       "late": "stop",
       "priority": 90,
-      "cooldown_ms": 0
+      "cooldown_ms": null,
+      "unresolved": "Verify which Commander levels offer Caravan, its visible cost and its activation confirmation."
+    },
+    {
+      "id": "call-to-arms-2",
+      "kind": "ability",
+      "target": "commander-02",
+      "params": {
+        "ability": "call"
+      },
+      "after": [
+        "place-commander-02"
+      ],
+      "when": {
+        "field": "call_ready",
+        "op": "eq",
+        "value": true
+      },
+      "verify": {
+        "field": "call_ready",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 85,
+      "cooldown_ms": null,
+      "unresolved": "Measure successful activation, rotation spacing and cooldown evidence.",
+      "rotation": "call-to-arms",
+      "spacing_ms": null
+    },
+    {
+      "id": "support-caravan-2",
+      "kind": "ability",
+      "target": "commander-02",
+      "params": {
+        "ability": "caravan"
+      },
+      "after": [
+        "place-commander-02"
+      ],
+      "when": {
+        "field": "caravan_ready",
+        "op": "eq",
+        "value": true
+      },
+      "verify": {
+        "field": "caravan_ready",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 90,
+      "cooldown_ms": null,
+      "unresolved": "Verify which Commander levels offer Caravan, its visible cost and its activation confirmation."
+    },
+    {
+      "id": "call-to-arms-3",
+      "kind": "ability",
+      "target": "commander-03",
+      "params": {
+        "ability": "call"
+      },
+      "after": [
+        "place-commander-03"
+      ],
+      "when": {
+        "field": "call_ready",
+        "op": "eq",
+        "value": true
+      },
+      "verify": {
+        "field": "call_ready",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 85,
+      "cooldown_ms": null,
+      "unresolved": "Measure successful activation, rotation spacing and cooldown evidence.",
+      "rotation": "call-to-arms",
+      "spacing_ms": null
+    },
+    {
+      "id": "support-caravan-3",
+      "kind": "ability",
+      "target": "commander-03",
+      "params": {
+        "ability": "caravan"
+      },
+      "after": [
+        "place-commander-03"
+      ],
+      "when": {
+        "field": "caravan_ready",
+        "op": "eq",
+        "value": true
+      },
+      "verify": {
+        "field": "caravan_ready",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 22,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 90,
+      "cooldown_ms": null,
+      "unresolved": "Verify which Commander levels offer Caravan, its visible cost and its activation confirmation."
+    },
+    {
+      "id": "dj-green-ability",
+      "kind": "ability",
+      "target": "dj-01",
+      "params": {
+        "ability": "dj"
+      },
+      "after": [
+        "place-dj-01"
+      ],
+      "when": {
+        "all": [
+          {
+            "field": "track",
+            "op": "eq",
+            "value": "Green"
+          },
+          {
+            "field": "dj_ready",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
+      "verify": {
+        "field": "dj_ready",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 1,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 80,
+      "cooldown_ms": null,
+      "unresolved": "Confirm the track-specific effect, eligibility and any cooldown reservation for wave 32."
+    },
+    {
+      "id": "dj-red-ability",
+      "kind": "ability",
+      "target": "dj-01",
+      "params": {
+        "ability": "dj"
+      },
+      "after": [
+        "place-dj-01"
+      ],
+      "when": {
+        "all": [
+          {
+            "field": "track",
+            "op": "eq",
+            "value": "Red"
+          },
+          {
+            "field": "dj_ready",
+            "op": "eq",
+            "value": true
+          }
+        ]
+      },
+      "verify": {
+        "field": "dj_ready",
+        "op": "eq",
+        "value": false
+      },
+      "earliest": 25,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "stop",
+      "priority": 80,
+      "cooldown_ms": null,
+      "unresolved": "Confirm the track-specific effect, eligibility and any cooldown reservation for wave 32."
+    },
+    {
+      "id": "optional-dj-purple",
+      "kind": "track",
+      "target": "dj-01",
+      "params": {
+        "value": "Purple"
+      },
+      "after": [
+        "place-dj-01"
+      ],
+      "when": {
+        "field": "purple_needed",
+        "op": "eq",
+        "value": true
+      },
+      "verify": {
+        "field": "track",
+        "op": "eq",
+        "value": "Purple"
+      },
+      "earliest": 32,
+      "latest": 40,
+      "timeout_ms": 2200,
+      "retry": "observe",
+      "late": "skip",
+      "priority": 100,
+      "cooldown_ms": null,
+      "unresolved": "Identify the exact wave-32/final-boss trigger and the verified rule for returning to Red."
     }
   ],
   "source_groups": [

@@ -18,7 +18,7 @@ FIELDS = {
     "wave", "cash", "enemies", "guardian_hp", "selected", "level", "ready",
     "caravan_ready", "call_ready", "dj_ready", "track", "targeting", "camera",
     "auto_skip", "map", "mode", "speed", "modifiers", "loadout", "path",
-    "stock", "used", "skipped", "effect", "guardian", "completed",
+    "stock", "used", "skipped", "effect", "guardian", "completed", "tower_level", "tower_max", "purple_needed",
 }
 MAX_PROFILE = 512_000
 
@@ -164,7 +164,8 @@ def validate(data, *, executable=False, calibration=None):
             params = item.get("params")
             if not isinstance(params, dict):
                 errors.append(f"{name}: params must be an object.")
-            elif kind == "upgrade" and not integer(params.get("level"), 1, 10):
+            elif kind == "upgrade" and not (integer(params.get("level"), 1, 10) or params.get("level") == "max"
+                                                or (params.get("level") is None and item.get("unresolved"))):
                 errors.append(f"{name}: target level must be 1–10.")
             elif kind == "track" and params.get("value") not in ("Green", "Red", "Purple"):
                 errors.append(f"{name}: invalid DJ track.")
@@ -190,15 +191,23 @@ def validate(data, *, executable=False, calibration=None):
                 errors.append(f"{name}: invalid timeout.")
             if item.get("retry") not in ("observe", "never") or item.get("late") not in ("stop", "skip"):
                 errors.append(f"{name}: invalid retry or late policy.")
+            unresolved_item = item.get("unresolved")
+            if unresolved_item is not None and (not isinstance(unresolved_item, str) or not unresolved_item.strip()):
+                errors.append(f"{name}: unresolved details require a reason.")
+            elif executable and unresolved_item:
+                errors.append(f"{name}: {unresolved_item}")
             if collection == "rules" and (
-                not integer(item.get("priority"), 0, 100) or not integer(item.get("cooldown_ms"), 0, 3_600_000)
+                not integer(item.get("priority"), 0, 100)
+                or (not integer(item.get("cooldown_ms"), 0, 3_600_000)
+                    and not (item.get("cooldown_ms") is None and unresolved_item))
             ):
                 errors.append(f"{name}: recurring rules require priority and cooldown.")
             if executable and item.get("review") == "required":
                 errors.append(f"{name}: recording requires review.")
             if item.get("rotation") is not None and (
                 collection != "rules" or kind != "ability" or not identifier(item["rotation"])
-                or not integer(item.get("spacing_ms"), 100, 600_000)
+                or (not integer(item.get("spacing_ms"), 100, 600_000)
+                    and not (item.get("spacing_ms") is None and unresolved_item))
             ):
                 errors.append(f"{name}: ability rotation requires a named group and spacing.")
             if collection == "actions":

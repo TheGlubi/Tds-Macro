@@ -7,37 +7,8 @@ import threading
 import time
 from uuid import uuid4
 
-from .mock import COSTS
 from .profile import validate
-from .visual import CONTROLS, POSITIONS, center, recognize
-
-
-ROUTES = {
-    "Lobby": ("primary", "SoloNavigation"), "SoloNavigation": ("primary", "MapSelection"),
-    "VIPMapSelection": ("primary", "ModeAndModifiers"),
-    "ModeAndModifiers": ("primary", "Loading"),
-    "CameraAlignment": ("primary", "MatchReady"), "MatchReady": ("primary", "InMatch"),
-    "Results": ("primary", "Lobby"), "Reconnecting": ("primary", "Lobby"),
-    "LeavingUnmanagedMatch": ("primary", "Lobby"),
-}
-TRANSITIONS = {
-    "Lobby": {"SoloNavigation"},
-    "SoloNavigation": {"MapSelection"},
-    "MapSelection": {"ModeAndModifiers", "VIPMapSelection"},
-    "VIPMapSelection": {"ModeAndModifiers"},
-    "ModeAndModifiers": {"Loading"},
-    "Loading": {"CameraAlignment"},
-    "CameraAlignment": {"MatchReady"},
-    "MatchReady": {"InMatch"},
-    "InMatch": {"Results", "Reconnecting", "LeavingUnmanagedMatch"},
-    "Results": {"Lobby"},
-    "Reconnecting": {"Lobby"},
-    "LeavingUnmanagedMatch": {"Lobby"},
-}
-EXPECTED_SETUP = {
-    "map": "Mock Ridge", "mode": "Solo", "speed": 2,
-    "loadout": ["Mock set"], "modifiers": ["Mock set"], "calibration": "mock-v1",
-}
+from .visual import NumberRange
 
 
 def predicate(condition, field):
@@ -57,6 +28,17 @@ def predicate(condition, field):
         return None
     if name == "completed":
         return expected in result
+    if isinstance(result, NumberRange):
+        if op == "in":
+            matches = {value for value in expected if type(value) is int and result.lower <= value <= result.upper}
+            return False if not matches else True if len(matches) == result.upper-result.lower+1 else None
+        if type(expected) is not int:
+            return False
+        if op == "eq":
+            return False if not result.lower <= expected <= result.upper else True if result.lower == result.upper else None
+        if op == "ge":
+            return True if result.lower >= expected else False if result.upper < expected else None
+        return True if result.upper <= expected else False if result.lower > expected else None
     if op == "eq":
         return result == expected
     if op == "in":
@@ -79,13 +61,12 @@ class Pending:
 
 
 class Engine:
-    def __init__(self, profile, arbiter, journal, *, repeat=True, clock=time.monotonic):
-        errors = validate(profile, executable=True, calibration="mock-v1")
-        config = profile.get("setup", {})
-        if any(config.get(key) != value for key, value in EXPECTED_SETUP.items()):
-            errors.append("This profile does not match the mock map, loadout, modifiers, speed or calibration.")
-        if any(tower.get("placement") not in POSITIONS for tower in profile.get("towers", {}).values()):
-            errors.append("Tower points must refer to positions A–D for the mock calibration.")
+    def __init__(self, profile, arbiter, journal, *, interface, repeat=True, clock=time.monotonic):
+        self.interface = interface
+        arbiter.interface_allowed = interface.dispatch_allowed
+        errors = validate(profile, executable=True, calibration=interface.calibration)
+        if not errors:
+            errors.extend(interface.setup_errors(profile))
         if errors:
             raise ValueError("\n".join(errors))
         self.profile = deepcopy(profile)
@@ -122,6 +103,7 @@ class Engine:
         self.consumables = {}
         self.field_wait = {}
         self.manage_match = False
+        self.aligned_generation = None
 
     def record(self, name, state, observation=None, **details):
         if observation:
@@ -170,7 +152,12 @@ class Engine:
             self.candidate = state
             return False
         if state != self.current:
-            if self.current and state not in TRANSITIONS.get(self.current, set()):
+            expected = self.pending and self.pending.verify(observation)
+            shortcut = expected and any(source == self.current and state in destinations
+                                        for (source, _), destinations in self.interface.shortcuts.items())
+            transitions = self.interface.transitions
+            reconnect = state == "Reconnecting" and state in self.interface.routes and self.current in transitions
+            if self.current and state not in transitions.get(self.current, set()) and not (shortcut or reconnect):
                 self.stop(f"Unexpected screen transition from {self.current} to {state}.", "Faulted", observation)
                 return False
             previous = self.current
@@ -202,11 +189,13 @@ class Engine:
             return
         now = self.clock()
         if self.arbiter.stopped.is_set():
-            self.stop("Stopped by the user.", observation=observation)
+            reason = self.arbiter.failure
+            self.stop(reason or "Stopped by the user.", "Faulted" if reason else "Stopped", observation)
             return
         if self.arbiter.paused.is_set():
             self.input_blocked_since = None
             self.unknown_since = None
+            self.candidate = None
             self.state, self.note = "Paused", "Resume will recheck the current screen and prerequisites."
             return
         if observation.frame.id <= self.last_frame:
@@ -250,12 +239,12 @@ class Engine:
             if self.arbiter.cancelled():
                 self.record(name, "cancelled", observation, point=point)
                 return False
-            self.note = "Input withheld. Bring the offline range to the foreground."
+            self.note = "Input withheld. Bring the target window to the foreground."
             if self.input_blocked_since is None:
                 self.input_blocked_since = self.clock()
                 self.record(name, "withheld", observation, point=point, reason="Window, focus or frame check failed")
             elif self.clock()-self.input_blocked_since > 3:
-                self.stop("Offline range focus or geometry could not be verified.", "Faulted", observation)
+                self.stop("Target focus or geometry could not be verified.", "Faulted", observation)
             return False
         self.input_blocked_since = None
         self.pending = Pending(name, self.clock()+seconds, observation.frame.id, check, commit,
@@ -265,10 +254,10 @@ class Engine:
         return True
 
     def flow(self, obs, now, button, next_state, *, observed=None, finish=lambda: None):
-        if button in obs.buttons:
-            check = observed or (lambda fresh: fresh.state == next_state or
-                                 (next_state == "Loading" and fresh.state == "CameraAlignment"))
-            self.submit(obs, f"{obs.state} → {next_state}", center(CONTROLS[button]), check,
+        if button in obs.buttons and button in self.interface.controls:
+            states = self.interface.expected_states(obs.state, next_state)
+            check = observed or (lambda fresh: fresh.state in states)
+            self.submit(obs, f"{obs.state} → {next_state}", self.interface.controls[button], check,
                         finish, seconds=2.5, retryable=obs.state == "Reconnecting")
         elif now-self.state_since >= 3:
             self.stop(f"Expected control unavailable on {obs.state}.", "Faulted", obs)
@@ -296,13 +285,13 @@ class Engine:
         if state == "Reconnecting" and now < self.retry_at:
             self.note = f"Reconnect {self.reconnects} in {self.retry_at-now:.1f} s."
             return
-        if state == "MapSelection":
-            button, dest = ("primary", "ModeAndModifiers") if "primary" in obs.buttons else ("alternate", "VIPMapSelection")
-        else:
-            button, dest = ROUTES[state]
+        route = self.interface.routes_for(obs)
+        if route is None:
+            self.stop(f"No verified route for {state}.", "Faulted", obs)
+            return
+        button, dest = route
         if state == "ModeAndModifiers":
-            expected = {"map": "Mock Ridge", "mode": "Solo", "speed": 2,
-                        "modifiers": "Mock set", "loadout": "Mock set"}
+            expected = self.interface.setup | (self.interface.setup_observed or {})
             mismatches = [key for key,value in expected.items() if obs.get(key) != value]
             if mismatches:
                 self.stop(f"Setup mismatch in {', '.join(mismatches)}.", "Faulted", obs)
@@ -345,12 +334,14 @@ class Engine:
     def value_for(self, observation, task, name):
         if name == "completed":
             return self.completed
-        if name in ("call_ready", "caravan_ready", "dj_ready"):
-            tower = self.profile["towers"].get(task.get("target"), {})
-            key = f"{name}_{tower.get('placement')}"
-            if key in observation.readings:
-                return observation.get(key)
-        return observation.get(name)
+        tower = self.profile["towers"].get(task.get("target"), {})
+        placement = tower.get("placement")
+        if name == "tower_level":
+            return observation.get(f"tower_{placement}")
+        if name == "tower_max":
+            level, maximum = observation.get(f"tower_{placement}"), observation.get(f"max_level_{placement}")
+            return None if level is None or maximum is None else level == maximum
+        return self.interface.value(observation, placement, name)
 
     def evaluate(self, task, obs, now, recurring=False):
         name, kind, target = task["id"], task["kind"], task.get("target")
@@ -413,6 +404,12 @@ class Engine:
         level = obs.get(f"tower_{slot}")
         selected = obs.get("selected")
         value = params.get("value")
+        target_level = params.get("level")
+        if kind == "upgrade" and target_level == "max":
+            target_level = obs.get(f"max_level_{slot}")
+            if type(target_level) is not int or target_level < 1:
+                self.required_unknown(f"{name} maximum level", self.clock(), obs)
+                return False
         button, point = None, None
         mandatory = lambda fresh: True
         follow = commit
@@ -425,7 +422,7 @@ class Engine:
             return False
         self.field_wait.pop(f"{name} tower", None)
         if kind == "place":
-            point, mandatory = center(POSITIONS[slot]), lambda fresh: (fresh.get(f"tower_{slot}") or 0) >= 1
+            point, mandatory = self.interface.placements[slot], lambda fresh: (fresh.get(f"tower_{slot}") or 0) >= 1
             if level and selected != slot and predicate(task["verify"], lambda key: obs.get(key)) is not True:
                 return self.select(slot, obs, name)
             if level == 0 and not self.affordable(obs, "place", name):
@@ -436,9 +433,9 @@ class Engine:
             elif level == 0:
                 self.stop(f"Expected tower {target} is absent.", "Faulted", obs)
                 return True
-            elif kind == "upgrade" and level >= params["level"]:
+            elif kind == "upgrade" and level >= target_level:
                 if not params.get("path") or (selected == slot and obs.get("path") == params["path"]):
-                    mandatory = lambda fresh: (fresh.get(f"tower_{slot}") or 0) >= params["level"]
+                    mandatory = lambda fresh: (fresh.get(f"tower_{slot}") or 0) >= target_level
                 elif selected != slot:
                     return self.select(slot, obs, name)
                 else:
@@ -447,13 +444,13 @@ class Engine:
             elif selected != slot and kind != "select":
                 return self.select(slot, obs, name)
             elif kind == "select":
-                point, mandatory = center(POSITIONS[slot]), exact_state("selected", slot)
+                point, mandatory = self.interface.placements[slot], exact_state("selected", slot)
             elif kind == "upgrade":
                 if not self.affordable(obs, "upgrade", name):
                     return False
                 button = "upgrade"
                 mandatory = lambda fresh: fresh.get("selected") == slot and (fresh.get(f"tower_{slot}") or 0) == level+1
-                if level+1 < params["level"]:
+                if level+1 < target_level:
                     follow = lambda: None
                     return self.send_action(task, obs, button, None, mandatory, follow, interim=True)
             elif kind == "sell":
@@ -465,27 +462,24 @@ class Engine:
             if button not in ("call", "caravan", "dj"):
                 self.stop(f"Unsupported ability for {name}.", "Faulted", obs)
                 return True
-            effect = obs.get("effect")
             ready = f"{button}_ready"
-            if not level or effect is None or self.value_for(obs, task, ready) is not True:
+            if not level or self.value_for(obs, task, ready) is not True:
                 return False
             if button == "caravan" and not self.affordable(obs, "caravan", name):
                 return False
             if selected != slot:
                 return self.select(slot, obs, name)
-            mandatory = lambda fresh: (fresh.get("selected") == slot
-                                       and fresh.get("effect") == (effect+1) % 100000
-                                       and self.value_for(fresh, task, ready) is False)
+            mandatory = lambda fresh: self.interface.ability_confirmation(obs, fresh, button, slot)
         elif kind == "track":
             if not level:
                 return False
             if selected != slot:
                 return self.select(slot, obs, name)
             button, mandatory = "track", exact_state("track", value)
-            modes = ("Green", "Red", "Purple")
+            modes = self.interface.track_order
             track = obs.get("track")
-            if track and track != value and modes[(modes.index(track)+1) % 3] != value:
-                next_track = modes[(modes.index(track)+1) % 3]
+            if track in modes and track != value and modes[(modes.index(track)+1) % len(modes)] != value:
+                next_track = modes[(modes.index(track)+1) % len(modes)]
                 return self.send_action(task, obs, button, None, exact_state("track", next_track),
                                         lambda: None, interim=True)
         elif kind == "skip":
@@ -527,22 +521,31 @@ class Engine:
 
     def affordable(self, obs, key, name):
         cash = obs.get("cash")
+        if isinstance(cash, NumberRange):
+            cash = cash.lower
+        if type(cash) is not int:
+            cash = None
+        quoted_cost = obs.get(f"cost_{key}")
+        cost = quoted_cost if type(quoted_cost) is int and quoted_cost >= 0 else self.interface.costs.get(key)
+        if cost is None:
+            self.required_unknown(f"{name} cost", self.clock(), obs)
+            return False
         if cash is None:
             self.required_unknown(f"{name} cash", self.clock(), obs)
-        elif cash < COSTS[key]:
-            self.note = f"{name} waits for {COSTS[key]} cash."
+        elif cash < cost:
+            self.note = f"{name} waits for {cost} cash."
             self.field_wait.pop(f"{name} cash", None)
-        return cash is not None and cash >= COSTS[key]
+        return cash is not None and cash >= cost
 
     def select(self, slot, obs, name):
-        return self.submit(obs, f"{name}: select {slot}", center(POSITIONS[slot]), lambda fresh: fresh.get("selected") == slot)
+        return self.submit(obs, f"{name}: select {slot}", self.interface.placements[slot], lambda fresh: fresh.get("selected") == slot)
 
     def send_action(self, task, obs, button, point, verify, commit, interim=False):
         name, kind = task["id"], task["kind"]
-        if point is None and button not in obs.buttons:
+        if point is None and (button not in obs.buttons or button not in self.interface.controls):
             self.required_unknown(f"{name} control", self.clock(), obs)
             return False
-        point = point or center(CONTROLS[button])
+        point = point or self.interface.controls[button]
         if self.submit(obs, name + (" (step)" if interim else ""), point, verify, commit,
                        seconds=task["timeout_ms"]/1000, wave_scoped=kind == "skip"):
             if kind == "skip":
@@ -551,44 +554,79 @@ class Engine:
         return False
 
 
+def native_listener():
+    import sys
+    from .desktop import Windows, X11
+    return Windows() if sys.platform == "win32" else X11()
+
+
 class Worker(threading.Thread):
-    def __init__(self, engine, desktop):
+    def __init__(self, engine, desktop, *, listener=native_listener):
         super().__init__(daemon=True, name="strategy-worker")
-        self.engine = engine
-        self.desktop = desktop
+        self.engine, self.desktop, self.listener = engine, desktop, listener
+        self.arbiter = engine.arbiter
+        self.arbiter.listener_required = True
+        self.arbiter.listener_ready.clear()
         self.edge_stop = threading.Event()
+        self.initialized = threading.Event()
         self.hotkey = threading.Thread(target=self.watch_hotkey, daemon=True, name="emergency-stop")
 
     def watch_hotkey(self):
-        from .desktop import Windows, X11
-        import sys
         native = None
         try:
-            native = Windows() if sys.platform == "win32" else X11()
-            while not self.edge_stop.wait(.025):
+            native = self.listener()
+            while not self.edge_stop.is_set() and not self.arbiter.stopped.is_set():
                 if native.hot_stop():
-                    self.engine.arbiter.stop()
+                    self.arbiter.stop()
                     break
+                self.arbiter.listener_ready.set()
+                self.initialized.set()
+                self.edge_stop.wait(.025)
+        except Exception as error:
+            self.arbiter.fail(f"Emergency-stop listener failed: {error}")
         finally:
+            self.arbiter.listener_ready.clear()
+            if not self.edge_stop.is_set() and not self.arbiter.stopped.is_set():
+                self.arbiter.fail("Emergency-stop listener exited unexpectedly.")
+            self.initialized.set()
+            if not self.edge_stop.is_set():
+                try:
+                    self.arbiter.cleanup()
+                except Exception as error:
+                    self.arbiter.fail(f"{self.arbiter.failure or 'Emergency stop'}. Input cleanup failed: {error}")
             if native:
                 native.close()
 
     def run(self):
-        self.hotkey.start()
+        error = None
         try:
-            while not self.engine.done:
-                if self.engine.arbiter.stopped.is_set():
-                    self.engine.stop("Stopped by the user.", observation=self.engine.last)
-                    break
+            self.hotkey.start()
+            if not self.initialized.wait(2):
+                self.arbiter.fail("Emergency-stop listener initialization timed out.")
+            while not self.engine.done and not self.arbiter.stopped.is_set():
+                if self.arbiter.paused.is_set():
+                    self.arbiter.cleanup()
                 frame = self.desktop.capture()
                 if frame is None:
-                    self.engine.stop("Offline range is closed.")
+                    error = "Desktop target closed."
                     break
-                self.engine.step(recognize(frame))
-                self.engine.arbiter.stopped.wait(.07)
-        except Exception as error:
-            self.engine.stop(f"Capture or execution failed: {error}", "Faulted", self.engine.last)
+                self.engine.step(self.engine.interface.observe(frame))
+                self.arbiter.stopped.wait(.07)
+        except Exception as caught:
+            self.arbiter.fail(f"Capture or execution failed: {caught}")
         finally:
+            self.arbiter.stop()
             self.edge_stop.set()
-            self.hotkey.join(.3)
-            self.desktop.close()
+            if self.hotkey.ident is not None:
+                self.hotkey.join(.3)
+            try:
+                self.arbiter.close_backend(self.desktop)
+            except Exception as caught:
+                self.arbiter.fail(f"{self.arbiter.failure or 'Shutdown'}. Input cleanup failed: {caught}")
+            failure = self.arbiter.failure
+            if failure and self.engine.done:
+                self.engine.state, self.engine.note = "Faulted", failure
+                self.engine.record("session", "Faulted", self.engine.last, reason=failure)
+            elif not self.engine.done:
+                self.engine.stop(failure or error or "Stopped by the user.",
+                                 "Faulted" if failure else "Stopped", self.engine.last)
