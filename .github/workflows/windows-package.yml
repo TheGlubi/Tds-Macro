@@ -1,0 +1,115 @@
+name: Windows package verification
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-package:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Set fresh package and report paths
+        run: |
+          $Package = Join-Path $env:RUNNER_TEMP 'tds-package'
+          "PACKAGE_DIR=$Package" >> $env:GITHUB_ENV
+          "REPORT_DIR=$(Join-Path $Package 'report')" >> $env:GITHUB_ENV
+          "EXTRACT_DIR=$(Join-Path $env:RUNNER_TEMP 'TDS portable package')" >> $env:GITHUB_ENV
+
+      - name: Check out the tested revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install Python for the package builder
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+
+      - name: Build the Windows ZIP
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          New-Item -ItemType Directory -Force -Path $env:REPORT_DIR | Out-Null
+          $Revision = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $Revision -ne $env:GITHUB_SHA) {
+            throw 'The checkout differs from the requested revision.'
+          }
+          $OS = Get-CimInstance Win32_OperatingSystem
+          $Metadata = [ordered]@{
+            revision = $Revision
+            ref = $env:GITHUB_REF
+            runner_label = 'windows-2022'
+            runner_image_version = $env:ImageVersion
+            os = $OS.Caption
+            os_version = $OS.Version
+            os_build = $OS.BuildNumber
+            os_architecture = $OS.OSArchitecture
+            run_id = $env:GITHUB_RUN_ID
+            run_attempt = $env:GITHUB_RUN_ATTEMPT
+          }
+          $SourceReport = Join-Path $env:REPORT_DIR 'source.json'
+          $Metadata | ConvertTo-Json | Set-Content -Encoding utf8 $SourceReport
+          Get-Content $SourceReport
+
+          $Zip = Join-Path $env:PACKAGE_DIR 'TDS-Macro-win-x64.zip'
+          $BuildLog = Join-Path $env:REPORT_DIR 'build.log'
+          python -I scripts/verify-command.py $BuildLog scripts/build-windows.py --output $Zip
+          $Code = $LASTEXITCODE
+          if (Test-Path $BuildLog) { Get-Content -Encoding UTF8 $BuildLog }
+          $Code | Set-Content (Join-Path $env:REPORT_DIR 'build-exit-code.txt')
+          if ($Code -ne 0) { exit $Code }
+          $Hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Zip).Hash.ToLowerInvariant()
+          "$Hash  TDS-Macro-win-x64.zip" | Set-Content -Encoding ascii "$Zip.sha256"
+          $Metadata['zip_sha256'] = $Hash
+          $Metadata | ConvertTo-Json | Set-Content -Encoding utf8 $SourceReport
+
+      - name: Extract and test with the bundled Windows interpreter
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $Zip = Join-Path $env:PACKAGE_DIR 'TDS-Macro-win-x64.zip'
+          if (Test-Path $env:EXTRACT_DIR) { throw 'Expected a fresh extraction directory.' }
+          Expand-Archive -LiteralPath $Zip -DestinationPath $env:EXTRACT_DIR
+          $Bundle = Join-Path $env:EXTRACT_DIR 'TDS-Macro'
+          $Python = Join-Path $Bundle 'python/python.exe'
+          Remove-Item Env:TDS_OPERATOR_FIXTURES -ErrorAction SilentlyContinue
+
+          Push-Location $Bundle
+          try {
+            $Log = Join-Path $env:REPORT_DIR 'native-windows.log'
+            & $Python -I scripts/verify-command.py $Log -I scripts/verify-windows-package.py $env:REPORT_DIR
+            $Code = $LASTEXITCODE
+            if (Test-Path $Log) { Get-Content -Encoding UTF8 $Log }
+            $Code | Set-Content (Join-Path $env:REPORT_DIR 'test-exit-code.txt')
+            if ($Code -ne 0) { exit $Code }
+            $ExpectedHash = ((Get-Content -LiteralPath "$Zip.sha256") -split ' ')[0]
+            $FinalHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Zip).Hash.ToLowerInvariant()
+            if ($FinalHash -ne $ExpectedHash) { throw 'The tested ZIP changed before upload.' }
+          } finally {
+            Pop-Location
+          }
+
+      - name: Upload Windows verification logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-verification-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ env.REPORT_DIR }}
+          if-no-files-found: warn
+
+      - name: Upload the exact tested Windows ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tds-windows-x64-tested-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.PACKAGE_DIR }}/TDS-Macro-win-x64.zip
+            ${{ env.PACKAGE_DIR }}/TDS-Macro-win-x64.zip.sha256
+            ${{ env.REPORT_DIR }}
+          compression-level: 0
+          if-no-files-found: error
