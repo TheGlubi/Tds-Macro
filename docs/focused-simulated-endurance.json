@@ -1,0 +1,64 @@
+{
+  "speed": "accelerated mock clock using rendered frames and fake pointer",
+  "wall_seconds": 96.07,
+  "goal_seconds": 1800,
+  "state": "InMatch",
+  "note": "Build complete. Observing waves and recurring rules.",
+  "samples": [
+    {
+      "simulated_seconds": 0,
+      "rss_kib": 29444,
+      "fds": 6,
+      "threads": 1,
+      "wins": 0,
+      "interruptions": 0,
+      "retained_frames": 0
+    },
+    {
+      "simulated_seconds": 450,
+      "rss_kib": 29900,
+      "fds": 6,
+      "threads": 1,
+      "wins": 26,
+      "interruptions": 4,
+      "retained_frames": 30
+    },
+    {
+      "simulated_seconds": 900,
+      "rss_kib": 29904,
+      "fds": 6,
+      "threads": 1,
+      "wins": 51,
+      "interruptions": 8,
+      "retained_frames": 30
+    },
+    {
+      "simulated_seconds": 1350,
+      "rss_kib": 29904,
+      "fds": 6,
+      "threads": 1,
+      "wins": 75,
+      "interruptions": 11,
+      "retained_frames": 30
+    },
+    {
+      "simulated_seconds": 1800,
+      "rss_kib": 29904,
+      "fds": 6,
+      "threads": 1,
+      "wins": 99,
+      "interruptions": 14,
+      "retained_frames": 30
+    },
+    {
+      "simulated_seconds": 1800,
+      "rss_kib": 29904,
+      "fds": 6,
+      "threads": 1,
+      "wins": 99,
+      "interruptions": 14,
+      "retained_frames": 30
+    }
+  ],
+  "tested_commit": "9f0febbcabfc1b32e12790f868bcd883b52fa2f0"
+}
