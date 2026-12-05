@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import time
 from uuid import uuid4
 
@@ -154,9 +155,8 @@ def capture_sample(directory, label, *, mode, language, scale, binding=None,
                         for name,reading in verified.items()}
 
     folder = directory / (f"{sequence:03d}-{label}" if sequence else f"{label}-{uuid4().hex[:12]}")
-    folder.mkdir(parents=True)
-    image.save(folder/"client.png")
-    write_json(folder/"capture.json",{
+    directory.mkdir(parents=True, exist_ok=True)
+    manifest = {
         "schema_version":1,"label":label,"utc":datetime.now(timezone.utc).isoformat(),
         "capture_backend":"Visible Win32 client rectangle via Pillow",
         "executable":"RobloxPlayerBeta.exe","viewport":asdict(viewport),
@@ -165,7 +165,13 @@ def capture_sample(directory, label, *, mode, language, scale, binding=None,
         "declared_settings":["mode","language","ui_scale_percent"],
         "binding":binding.id if binding else None,"binding_evidence":evidence,
         "sequence":sequence,
-    })
+    }
+    with TemporaryDirectory(prefix="capture-", dir=directory) as staging:
+        draft = Path(staging) / "pair"
+        draft.mkdir()
+        image.save(draft / "client.png")
+        write_json(draft / "capture.json", manifest)
+        draft.rename(folder)
     return folder
 
 

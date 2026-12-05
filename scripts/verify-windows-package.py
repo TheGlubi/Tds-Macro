@@ -128,6 +128,7 @@ def gui_start():
     from PIL import Image, ImageTk
     from tdsmacro.app import App
     from tdsmacro.camera_view import CameraEditor
+    from tdsmacro.evidence_session import WindowsCaptureHotkey
 
     with TemporaryDirectory(prefix="tds-verification-") as temp:
         root = tk.Tk()
@@ -160,6 +161,12 @@ def gui_start():
             root.update()
             if not dynamic.canvas.winfo_viewable() or not app.evidence_view.dialog.winfo_viewable():
                 raise RuntimeError("The dynamic camera editor or evidence session did not open.")
+            if sys.platform == "win32":
+                hotkey = WindowsCaptureHotkey("Ctrl+Shift+F9")
+                try:
+                    hotkey.pressed()
+                finally:
+                    hotkey.close()
             dynamic.dialog.destroy()
             print("Tk opened the monitor, dry run, camera editors and evidence-session controls.", flush=True)
         finally:
@@ -205,7 +212,7 @@ def verify(report_dir):
             report["gui"] = {
                 "status": "passed" if gui.returncode == 0 else "failed", "exit_code": gui.returncode,
                 "checks": ["Dashboard", "Game Monitor idle page", "Teehee dry-run view", "Cataclysm calibration editor",
-                           "Dynamic camera editor", "Evidence session", "Pillow PhotoImage"],
+                           "Dynamic camera editor", "Evidence session", "Win32 hotkey registration", "Pillow PhotoImage"],
             }
             if gui.returncode:
                 return gui.returncode

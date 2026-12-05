@@ -147,6 +147,12 @@ class Lifecycle:
         return LifecycleReport("Client unavailable", "Launch Roblox and join TDS",
                                "The previously verified Roblox window disappeared. Exit, crash and restart are not distinguished.")
 
+    def suspend(self):
+        self.pending = None
+        self.setup_verified = False
+        self.setup_facts.clear()
+        self.ordinary_available = None
+
     def observe(self, frame):
         observation = self.decode(frame) if self.decode else None
         return self.step(observation)

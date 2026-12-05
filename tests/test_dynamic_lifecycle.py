@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from tdsmacro.camera_registration import DynamicCamera, projection
-from tdsmacro.evidence_session import export_session
+from tdsmacro.evidence_session import EvidenceSession, export_session
 from tdsmacro.operator import SUPPORTED
 from tdsmacro.tds_lifecycle import Lifecycle
 from tdsmacro.visual import Frame, Observation, Reading
@@ -124,6 +124,35 @@ class LifecycleTests(unittest.TestCase):
 
 
 class ExportTests(unittest.TestCase):
+    def test_capture_failure_keeps_the_label_pending_and_releases_shortcut(self):
+        attempted = []
+
+        class Shortcut:
+            closed = False
+
+            def pressed(self):
+                return True
+
+            def close(self):
+                self.closed = True
+
+        shortcut = Shortcut()
+
+        def save(folder, label, **parameters):
+            attempted.append((folder, label, parameters["sequence"]))
+            if len(attempted) == 1:
+                raise OSError("Focus changed.")
+
+        with TemporaryDirectory() as root:
+            session = EvidenceSession(Path(root), "Ctrl+Shift+F9", ["camera-anchor", "camera-shifted"],
+                                      source_factory=object, hotkey_factory=lambda _: shortcut, save=save)
+            session.run()
+        self.assertEqual([(label, i) for _, label, i in attempted],
+                         [("camera-anchor", 1), ("camera-anchor", 1), ("camera-shifted", 2)])
+        self.assertEqual({folder for folder, _, _ in attempted}, {session.folder})
+        self.assertTrue(shortcut.closed)
+        self.assertEqual(session.progress.saved, 2)
+
     def test_zip_parts_are_below_limit_and_keep_pairs(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)

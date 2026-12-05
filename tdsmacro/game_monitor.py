@@ -193,12 +193,16 @@ class GameMonitor:
                             self.batch.closed = True
                             self.batch.status = f"Evidence saving stopped. {error}"
                 else:
+                    if self.dry_run:
+                        self.dry_run.suspend()
                     self.latest = MonitorView("Waiting for a fresh, focused capture.")
             except (OSError, ValueError) as error:
                 strategy = None
-                if self.dry_run and previous_client is not None:
-                    session_gap = session_gap or not self.source.still_exists(previous_client)
-                    if session_gap:
-                        strategy = self.dry_run.missing_client()
+                if self.dry_run:
+                    self.dry_run.suspend()
+                    if previous_client is not None:
+                        session_gap = session_gap or not self.source.still_exists(previous_client)
+                        if session_gap:
+                            strategy = self.dry_run.missing_client()
                 self.latest = MonitorView(str(error), strategy=strategy)
             self.stop_event.wait(max(0.0, INTERVAL - (time.monotonic()-started)))

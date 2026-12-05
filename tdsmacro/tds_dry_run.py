@@ -135,6 +135,10 @@ class DryRun:
         report = self.lifecycle.missing_client()
         return DryRunReport(report.proposal, report.evidence, (Requirement("Lifecycle", "Waiting", report.state),))
 
+    def suspend(self):
+        self.lifecycle.suspend()
+        self.completed.clear()
+
     def preview(self, obs, alignment):
         phase = obs.state
         if phase in ("Lobby", "Reconnecting", "Results"):
