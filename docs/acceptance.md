@@ -14,6 +14,8 @@ This release runs an original offline test range on Linux and includes a portabl
 
 The [accelerated endurance simulation](offline-soak-results.json) completed 7,200 seconds of simulated match time in 315.45 seconds of wall time. It recorded 387 mock wins and recovered from 56 injected disconnects. File-descriptor count remained 6, and the evidence queue retained at most 30 captures. Run `PYTHONPATH=. python3 scripts/offline-soak.py` to reproduce it. Run `PYTHONPATH=. python3 scripts/desktop-soak.py --seconds 7200 --report soak.json` on a dedicated display for two hours of actual capture and pointer input with periodic fault injection. These tests exercise different layers.
 
+The [native desktop endurance checkpoint](desktop-soak-checkpoint.json) recorded 9 minutes of real Linux desktop operation, 30 mock wins, 4 losses and 5 injected interruptions. The Cloud command session disconnected and the process later exited without a completion report. The two-hour wall-clock run remains unverified.
+
 ## Pending
 
 - Native Windows 11 x64 launch, pointer behavior, DPI and hotkey verification.

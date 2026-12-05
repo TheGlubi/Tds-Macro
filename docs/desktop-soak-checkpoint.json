@@ -1,0 +1,118 @@
+{
+  "target_seconds": 7200,
+  "complete": false,
+  "samples": [
+    {
+      "elapsed_seconds": 0.3,
+      "state": "Preconditions",
+      "rss_kib": 42780,
+      "fds": 9,
+      "threads": 3,
+      "wins": 0,
+      "losses": 0,
+      "interruptions": 0,
+      "retained_frames": 0
+    },
+    {
+      "elapsed_seconds": 60.1,
+      "state": "InMatch",
+      "rss_kib": 62136,
+      "fds": 9,
+      "threads": 3,
+      "wins": 3,
+      "losses": 0,
+      "interruptions": 1,
+      "retained_frames": 4
+    },
+    {
+      "elapsed_seconds": 120.0,
+      "state": "InMatch",
+      "rss_kib": 51436,
+      "fds": 9,
+      "threads": 3,
+      "wins": 6,
+      "losses": 1,
+      "interruptions": 1,
+      "retained_frames": 8
+    },
+    {
+      "elapsed_seconds": 180.1,
+      "state": "InMatch",
+      "rss_kib": 65212,
+      "fds": 9,
+      "threads": 3,
+      "wins": 10,
+      "losses": 1,
+      "interruptions": 2,
+      "retained_frames": 13
+    },
+    {
+      "elapsed_seconds": 240.0,
+      "state": "InMatch",
+      "rss_kib": 54428,
+      "fds": 9,
+      "threads": 3,
+      "wins": 14,
+      "losses": 1,
+      "interruptions": 2,
+      "retained_frames": 17
+    },
+    {
+      "elapsed_seconds": 300.0,
+      "state": "InMatch",
+      "rss_kib": 66648,
+      "fds": 9,
+      "threads": 3,
+      "wins": 17,
+      "losses": 2,
+      "interruptions": 3,
+      "retained_frames": 22
+    },
+    {
+      "elapsed_seconds": 360.0,
+      "state": "InMatch",
+      "rss_kib": 55868,
+      "fds": 9,
+      "threads": 3,
+      "wins": 20,
+      "losses": 3,
+      "interruptions": 3,
+      "retained_frames": 26
+    },
+    {
+      "elapsed_seconds": 420.1,
+      "state": "InMatch",
+      "rss_kib": 57344,
+      "fds": 9,
+      "threads": 3,
+      "wins": 23,
+      "losses": 3,
+      "interruptions": 4,
+      "retained_frames": 30
+    },
+    {
+      "elapsed_seconds": 480.0,
+      "state": "InMatch",
+      "rss_kib": 68136,
+      "fds": 9,
+      "threads": 3,
+      "wins": 27,
+      "losses": 3,
+      "interruptions": 4,
+      "retained_frames": 30
+    },
+    {
+      "elapsed_seconds": 540.0,
+      "state": "Loading",
+      "rss_kib": 57360,
+      "fds": 9,
+      "threads": 3,
+      "wins": 30,
+      "losses": 4,
+      "interruptions": 5,
+      "retained_frames": 30
+    }
+  ],
+  "tested_runner_commit": "09f944769b84a36124112f23e83724828c7a27b1",
+  "observation": "The Cloud command session disconnected. The runner later exited without writing a completion report. These are its last persisted native-desktop checkpoints."
+}
