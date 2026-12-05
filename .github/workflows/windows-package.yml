@@ -95,6 +95,24 @@ jobs:
             Pop-Location
           }
 
+      - name: Summarize Windows evidence
+        if: always()
+        run: |
+          '### Windows package verification' >> $env:GITHUB_STEP_SUMMARY
+          if (-not $env:REPORT_DIR) { return }
+          foreach ($Report in @('source.json', 'native-windows.json')) {
+            $Path = Join-Path $env:REPORT_DIR $Report
+            if (-not (Test-Path -LiteralPath $Path)) { continue }
+            $Body = Get-Content -LiteralPath $Path -Raw
+            $Compact = $Body | ConvertFrom-Json -AsHashtable | ConvertTo-Json -Depth 8 -Compress
+            $Message = $Compact.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::notice title=Windows verification ${Report}::$Message"
+            "**$Report**" >> $env:GITHUB_STEP_SUMMARY
+            '```json' >> $env:GITHUB_STEP_SUMMARY
+            $Body.TrimEnd() >> $env:GITHUB_STEP_SUMMARY
+            '```' >> $env:GITHUB_STEP_SUMMARY
+          }
+
       - name: Upload Windows verification logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

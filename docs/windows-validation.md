@@ -4,7 +4,7 @@
 
 The **Windows package verification** workflow runs at each push and pull request on `windows-2022`. You can also start it from the Actions tab. It builds the ZIP with the pinned dependencies, extracts it to a fresh path with spaces and uses the bundled `python.exe` to check imports, Operator resources and the test suite. It checks Dashboard startup and Pillow image creation when an accessible desktop is available. The original Operator captures are held privately, so the real-image tests are skipped in this workflow.
 
-Download the `tds-windows-x64-tested-*` artifact from a successful run. It contains the exact tested ZIP, its SHA-256 and the reports. `source.json` records the checked-out commit and the runner's reported OS. `native-windows.json` records the interpreter path, test counts, skips and GUI result. The separate `windows-verification-*` artifact retains diagnostics even when the job fails, including the combined output and exit status of each command that ran. Use the tested ZIP from the same run when distributing a package with those verification results.
+Download the `tds-windows-x64-tested-*` artifact from a successful run. It contains the exact tested ZIP, its SHA-256 and the reports. `source.json` records the checked-out commit and the runner's reported OS. `native-windows.json` records the interpreter path, test counts, skips and GUI result. Both reports are visible in the run summary. The separate `windows-verification-*` artifact retains diagnostics even when the job fails, including the combined output and exit status of each command that ran. Use the tested ZIP from the same run when distributing a package with those verification results.
 
 ## Interactive Windows 11 desktop check
 
