@@ -69,6 +69,9 @@ def run(directory):
         drafts = list((directory/"calibration").glob("*/calibration.json"))
         assert len(drafts) == 1 and read_json(drafts[0])["points"]["test"] == [66,207]
         assert (drafts[0].parent/read_json(drafts[0])["templates"][0]["image"]).is_file()
+        with patch("tdsmacro.app.filedialog.askopenfilename",return_value=str(drafts[0])):
+            app.open_calibration_draft()
+        assert app.points["test"] == (66,207) and app.cal_regions["marker"] == (30,40,42,48)
         app.show("Strategies")
         app.record_start()
         render()

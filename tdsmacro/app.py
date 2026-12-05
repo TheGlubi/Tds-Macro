@@ -15,7 +15,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from PIL import Image, ImageDraw, ImageTk
 
-from .calibration import Template, bounds_are_valid, inspect
+from .calibration import Template, bounds_are_valid, inspect, restore_draft
 from .desktop import Desktop, InputArbiter, Target, capture_pixels, configure_dpi
 from .engine import Engine, Worker
 from .journal import Journal
@@ -243,7 +243,8 @@ class App:
         row = ttk.Frame(page)
         row.pack(fill="x")
         for label, command in (("Open range", self.open_range), ("Capture range", self.grab_range),
-                               ("Load image", self.load_image), ("Compare current", self.compare_calibration),
+                               ("Load image", self.load_image), ("Open draft", self.open_calibration_draft),
+                               ("Compare current", self.compare_calibration),
                                ("Save calibration draft", self.save_calibration)):
             self.button(row, label, command, label == "Capture range")
         row = ttk.Frame(page)
@@ -800,7 +801,8 @@ class App:
         if not name or len(name) > 80:
             self.cal_note.set("Enter a marker name of 1–80 characters.")
             return
-        point = (int((event.x-8)/self.cal_scale), int((event.y-8)/self.cal_scale))
+        point = (min(self.calibration.width-1,int((event.x-8)/self.cal_scale)),
+                 min(self.calibration.height-1,int((event.y-8)/self.cal_scale)))
         if self.marker_mode.get() == "Point":
             self.points[name] = point
             self.cal_note.set(f"{name}: {point}")
@@ -809,10 +811,28 @@ class App:
             self.cal_note.set("Click the opposite corner.")
         else:
             name, first = self.region_origin
-            self.cal_regions[name] = (min(point[0], first[0]), min(point[1], first[1]),
-                                      max(point[0], first[0]), max(point[1], first[1]))
+            box = (min(point[0], first[0]), min(point[1], first[1]),
+                   max(point[0], first[0]), max(point[1], first[1]))
+            if not bounds_are_valid(box,self.calibration.size):
+                self.cal_note.set("Choose a corner that gives the region a positive width and height.")
+                return
+            self.cal_regions[name] = box
             self.region_origin = None
-            self.cal_note.set(f"{name}: {self.cal_regions[name]}")
+            self.cal_note.set(f"{name}: {box}")
+        self.draw_calibration()
+
+    def open_calibration_draft(self):
+        path = filedialog.askopenfilename(parent=self.root, filetypes=[("Calibration JSON","*.json")])
+        if not path:
+            return
+        try:
+            image, points, regions = restore_draft(Path(path))
+        except (OSError, ValueError, Image.DecompressionBombError) as error:
+            self.cal_note.set(str(error))
+            return
+        self.set_calibration(image)
+        self.points, self.cal_regions = points, regions
+        self.cal_note.set(f"Restored {len(points)} points and {len(regions)} regions.")
         self.draw_calibration()
 
     def compare_calibration(self):
