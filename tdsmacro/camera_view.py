@@ -74,6 +74,8 @@ class CameraEditor:
         self.corner = None
         self.vertices.clear()
         self.draw()
+        if self.projected:
+            self.show_projection_status()
 
     def choose(self):
         path = filedialog.askopenfilename(parent=self.dialog, title="Full Cataclysm client PNG",
@@ -129,8 +131,7 @@ class CameraEditor:
             if self.dynamic:
                 result = camera.register(candidate)
                 self.projected = candidate, result
-                status = " · ".join(f"{fit.name}: {fit.inliers} matches, {fit.reason}" for fit in result.surfaces)
-                self.note.set(f"{len(result.points)} projected · {len(result.rejected)} withheld. {status}")
+                self.show_projection_status()
                 self.draw()
                 return
             scores = camera.compare(candidate)
@@ -141,6 +142,16 @@ class CameraEditor:
             self.note.set(details)
         except (KeyError, TypeError, OSError, ValueError, Image.DecompressionBombError) as error:
             self.note.set(str(error))
+
+    def show_projection_status(self):
+        _, result = self.projected
+        selected = self.slots.get(self.selected.get())
+        status = " · ".join(f"{fit.name}: {fit.inliers}/{fit.candidates} inliers. {fit.reason}"
+                            for fit in result.surfaces)
+        issue = result.rejected.get(selected)
+        if issue:
+            status = f"{self.selected.get()}: {issue}\n{status}"
+        self.note.set(f"{len(result.points)} projected · {len(result.rejected)} withheld. {status}")
 
     def mark(self, event):
         if self.frame is None or self.projected is not None:

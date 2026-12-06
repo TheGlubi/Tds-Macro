@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-from tdsmacro.camera_registration import DynamicCamera, projection
+from tdsmacro.camera_registration import DynamicCamera, Surface, SurfaceFit, fit_surface, mark_patch, projection, verify_projection
 from tdsmacro.evidence_session import EvidenceSession, export_session
 from tdsmacro.operator import SUPPORTED
 from tdsmacro.tds_lifecycle import Lifecycle
@@ -76,6 +76,36 @@ class DynamicTests(unittest.TestCase):
             DynamicCamera.from_frame(frame, {"hud": [(0, 0), (120, 50), (300, 10)]}, {}, ())
         with self.assertRaisesRegex(ValueError, "permanent terrain"):
             DynamicCamera.from_frame(frame, {"flat": [(600, 600), (900, 600), (900, 900), (600, 900)]}, {}, ())
+
+    def test_local_terrain_can_disagree_with_a_valid_surface_fit(self):
+        reference = np.full((256, 256), 100, np.uint8)
+        cv2.rectangle(reference, (106, 110), (121, 134), 250, -1)
+        cv2.circle(reference, (136, 120), 7, 20, -1)
+        cv2.line(reference, (125, 139), (143, 129), 190, 2)
+        mark = ("ground", 124, 125)
+        target = np.array(mark[1:])
+        patch = mark_patch(reference, [(80, 80), (170, 80), (170, 170), (80, 170)], *mark[1:])
+        fit = SurfaceFit("ground", 30, .1, "Registered.", np.eye(3))
+        # A nearby seam shifts slightly and can corroborate a small correction.
+        moved = cv2.warpAffine(reference, np.float32([[1, 0, 3], [0, 1, -2]]), (256, 256))
+        found, reason = verify_projection(moved, fit, mark, patch, target, at_edge=False)
+        self.assertIsNone(reason)
+        np.testing.assert_array_equal(found, target+[3, -2])
+        # A repeated pattern with a distant shift must never pull a point off the fit.
+        moved = cv2.warpAffine(reference, np.float32([[1, 0, 12], [0, 1, -2]]), (256, 256))
+        found, reason = verify_projection(moved, fit, mark, patch, target, at_edge=False)
+        self.assertIsNone(found)
+        self.assertIsNotNone(reason)
+
+    def test_exact_matches_cannot_authorize_extreme_foreshortening(self):
+        points = np.float32([(x, y) for x in range(500, 1001, 100) for y in range(400, 901, 100)])
+        descriptors = np.random.default_rng(42).integers(1, 255, size=(len(points), 128), dtype=np.uint8)
+        surface = Surface("slope", ((450, 350), (1050, 350), (1050, 950), (450, 950)), points, descriptors)
+        compressed = points*np.float32([1.5, .24])+np.float32([40, 220])
+        fit = fit_surface(surface, compressed, descriptors.astype(np.float32))
+        self.assertEqual(fit.inliers, len(points))
+        self.assertIsNone(fit.matrix)
+        self.assertIn("compressed", fit.reason)
 
 
 class LifecycleTests(unittest.TestCase):

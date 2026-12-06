@@ -1,0 +1,339 @@
+{
+  "reference": "001-camera-anchor",
+  "views": [
+    "001-camera-anchor",
+    "002-camera-shifted",
+    "003-camera-shifted",
+    "004-camera-shifted",
+    "005-camera-anchor"
+  ],
+  "surfaces": {
+    "roof": [
+      [
+        1442,
+        275
+      ],
+      [
+        1915,
+        275
+      ],
+      [
+        2015,
+        760
+      ],
+      [
+        1442,
+        760
+      ]
+    ],
+    "ledge": [
+      [
+        760,
+        875
+      ],
+      [
+        1015,
+        866
+      ],
+      [
+        1060,
+        1055
+      ],
+      [
+        760,
+        1055
+      ]
+    ],
+    "west": [
+      [
+        470,
+        410
+      ],
+      [
+        1055,
+        378
+      ],
+      [
+        1085,
+        744
+      ],
+      [
+        1038,
+        875
+      ],
+      [
+        680,
+        945
+      ],
+      [
+        465,
+        932
+      ]
+    ],
+    "east": [
+      [
+        1420,
+        783
+      ],
+      [
+        2012,
+        728
+      ],
+      [
+        2108,
+        1030
+      ],
+      [
+        1830,
+        1100
+      ],
+      [
+        1330,
+        1055
+      ]
+    ]
+  },
+  "annotations": {
+    "roof_outer_left": {
+      "surface": "roof",
+      "points": {
+        "001-camera-anchor": [
+          1474,
+          726
+        ],
+        "002-camera-shifted": [
+          1470,
+          663
+        ],
+        "003-camera-shifted": [
+          1394,
+          684
+        ],
+        "004-camera-shifted": [
+          1396,
+          694
+        ],
+        "005-camera-anchor": [
+          1474,
+          723
+        ]
+      }
+    },
+    "roof_outer_right": {
+      "surface": "roof",
+      "points": {
+        "001-camera-anchor": [
+          1995,
+          729
+        ],
+        "002-camera-shifted": [
+          1937,
+          506
+        ],
+        "003-camera-shifted": [
+          1684,
+          588
+        ],
+        "004-camera-shifted": [
+          1708,
+          699
+        ],
+        "005-camera-anchor": [
+          1995,
+          718
+        ]
+      }
+    },
+    "roof_inset_left": {
+      "surface": "roof",
+      "points": {
+        "001-camera-anchor": [
+          1584,
+          664
+        ],
+        "002-camera-shifted": [
+          1557,
+          568
+        ],
+        "003-camera-shifted": [
+          1444,
+          630
+        ],
+        "004-camera-shifted": [
+          1452,
+          637
+        ],
+        "005-camera-anchor": [
+          1583,
+          660
+        ]
+      }
+    },
+    "bunker_rim_corner": {
+      "surface": "ledge",
+      "points": {
+        "001-camera-anchor": [
+          1004,
+          930
+        ],
+        "002-camera-shifted": [
+          1079,
+          1013
+        ],
+        "003-camera-shifted": [
+          1150,
+          911
+        ],
+        "004-camera-shifted": null,
+        "005-camera-anchor": [
+          1005,
+          935
+        ]
+      }
+    },
+    "bunker_tab_corner": {
+      "surface": "ledge",
+      "points": {
+        "001-camera-anchor": [
+          967,
+          910
+        ],
+        "002-camera-shifted": [
+          1037,
+          1008
+        ],
+        "003-camera-shifted": [
+          1095,
+          896
+        ],
+        "004-camera-shifted": null,
+        "005-camera-anchor": [
+          969,
+          916
+        ]
+      }
+    },
+    "west_snow_north": {
+      "surface": "west",
+      "points": {
+        "001-camera-anchor": [
+          899,
+          641
+        ],
+        "002-camera-shifted": [
+          878,
+          776
+        ],
+        "003-camera-shifted": [
+          1014,
+          754
+        ],
+        "004-camera-shifted": [
+          1033,
+          743
+        ],
+        "005-camera-anchor": [
+          896,
+          647
+        ]
+      }
+    },
+    "west_snow_bend": {
+      "surface": "west",
+      "points": {
+        "001-camera-anchor": [
+          1035,
+          764
+        ],
+        "002-camera-shifted": [
+          1091,
+          908
+        ],
+        "003-camera-shifted": [
+          1157,
+          842
+        ],
+        "004-camera-shifted": [
+          1110,
+          810
+        ],
+        "005-camera-anchor": [
+          1038,
+          771
+        ]
+      }
+    },
+    "east_snow_tip": {
+      "surface": "east",
+      "points": {
+        "001-camera-anchor": [
+          1958,
+          862
+        ],
+        "002-camera-shifted": [
+          1933,
+          640
+        ],
+        "003-camera-shifted": [
+          1713,
+          666
+        ],
+        "004-camera-shifted": [
+          1761,
+          860
+        ],
+        "005-camera-anchor": [
+          1959,
+          852
+        ]
+      }
+    },
+    "east_pole_foot": {
+      "surface": "east",
+      "points": {
+        "001-camera-anchor": [
+          1989,
+          919
+        ],
+        "002-camera-shifted": [
+          1991,
+          678
+        ],
+        "003-camera-shifted": [
+          1709,
+          697
+        ],
+        "004-camera-shifted": null,
+        "005-camera-anchor": [
+          1991,
+          908
+        ]
+      }
+    },
+    "west_snow_shoulder": {
+      "surface": "west",
+      "points": {
+        "001-camera-anchor": [
+          858,
+          644
+        ],
+        "002-camera-shifted": [
+          837,
+          788
+        ],
+        "003-camera-shifted": [
+          990,
+          763
+        ],
+        "004-camera-shifted": [
+          1008,
+          743
+        ],
+        "005-camera-anchor": [
+          855,
+          649
+        ]
+      }
+    }
+  }
+}

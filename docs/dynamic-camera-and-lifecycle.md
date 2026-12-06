@@ -1,5 +1,7 @@
 # Dynamic Cataclysm camera and passive lifecycle
 
+[Measured validation on five real Cataclysm views](cataclysm-camera-validation.md)
+
 ## Register placements in a different view
 
 1. In **Calibration → Evidence session**, choose **Camera views**. Keep English, 2560 × 1440 fullscreen and 100% Windows and game UI scaling. Hide personal overlays. Arm the shortcut, then use it in the focused Roblox Player to capture the intended reference view and three changed views. Include a modest rotation, zoom and a view that changes the relative alignment of raised terrain. Return to the starting view for the final capture.
@@ -9,7 +11,7 @@
 
 The registration uses SIFT landmarks, mutual descriptor matching and a robust homography per surface. Each fit checks inlier count, spread, competing transforms, forward and reverse error, orientation and scale. Placements need local inlier support inside the matched surface. Separate projections handle parallax between marked elevations. Steep or curved surfaces, occlusions, repetitive textures and extreme viewpoints can cause the reader to withhold points. No depth map or hidden world coordinates are inferred.
 
-The five existing full-client Operator captures contain two nearby framings. An exploratory replay registered several stable structures across those framings. With three annotated surfaces and seven diagnostic points, the same-framing comparison projected seven points. The three shifted frames projected four, three and three points, withholding the rest. These are detector outputs, with visual inspection of the projected locations. They are not labeled placement ground truth. The map name and deliberate angle/zoom changes were absent from those captures. Cataclysm-specific validation at multiple elevations and camera angles still needs the capture sequence above. A regression exercises independently warped surfaces, off-support targets and a blank frame.
+The five existing full-client Operator captures contain two nearby framings. An exploratory replay registered several stable structures across those framings. With three annotated surfaces and seven diagnostic points, the same-framing comparison projected seven points. The three shifted frames projected four, three and three points, withholding the rest. These are detector outputs, with visual inspection of the projected locations. They are not labeled placement ground truth. The map name and deliberate angle/zoom changes were absent from those captures. The separate Cataclysm validation report measures subsequent real captures against manually marked points. A regression exercises independently warped surfaces, off-support targets and a blank frame.
 
 ## Lifecycle recognition readiness
 
