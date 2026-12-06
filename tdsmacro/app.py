@@ -33,7 +33,7 @@ from .profile import FIELDS, KINDS, MAX_PROFILE, new_profile, read_json, save_pr
 from .recorder import Recorder
 from .strategy_view import StrategyView
 from .tds_dry_run import DryRun, TEEHEE_PATH
-from .tds_lifecycle import load_decoders
+from .tds_lifecycle import approved_modifier_names, load_decoders
 from .visual import Frame, SIZE, recognize
 
 BACKGROUND, SURFACE, TEXT, MUTED, ACCENT = "#16181c", "#22262c", "#f2f3f5", "#aab0ba", "#e4a64b"
@@ -257,12 +257,20 @@ class App:
             except (KeyError, TypeError, OSError, ValueError, Image.DecompressionBombError) as error:
                 issue = f"Saved camera reference unavailable. {error}"
         decoder, lifecycle_issue = None, None
+        modifier_names = None
         try:
             decoder = load_decoders(self.directory / "calibration" / "tds-lifecycle")
         except (KeyError, TypeError, OSError, ValueError, Image.DecompressionBombError) as error:
             lifecycle_issue = f"Lifecycle calibration unavailable. {error}"
+        approval_file = self.directory / "calibration" / "tds-lifecycle" / "approved-modifiers.json"
+        if approval_file.is_file():
+            try:
+                modifier_names = approved_modifier_names(approval_file, read_json(TEEHEE_PATH)["setup"])
+            except (OSError, ValueError) as error:
+                lifecycle_issue = f"Modifier review unavailable. {error}"
         self.game_monitor = GameMonitor(folder, dry_run=DryRun(camera, camera_issue=issue,
-                                                               lifecycle_decoder=decoder, lifecycle_issue=lifecycle_issue))
+                                                               lifecycle_decoder=decoder, lifecycle_issue=lifecycle_issue,
+                                                               approved_modifiers=modifier_names))
         self.game_monitor.thread.start()
         self.refresh_game_monitor()
 

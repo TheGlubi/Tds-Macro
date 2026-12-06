@@ -32,11 +32,18 @@ class WindowsCaptureHotkey:
         self.user.PeekMessageW.argtypes = [C.POINTER(W.MSG), W.HWND, W.UINT, W.UINT, W.UINT]
         if not self.user.RegisterHotKey(None, 1, 0x4006, HOTKEYS[key]):
             raise OSError(f"Could not register {key}. Choose another shortcut.")
+        if not self.user.RegisterHotKey(None, 2, 0x4007, HOTKEYS[key]):
+            self.user.UnregisterHotKey(None, 1)
+            raise OSError(f"Could not register Alt+{key} for skipping labels. Choose another shortcut.")
 
-    def pressed(self):
-        return bool(self.user.PeekMessageW(C.byref(W.MSG()), None, 0x0312, 0x0312, 1))
+    def event(self):
+        message = W.MSG()
+        if self.user.PeekMessageW(C.byref(message), None, 0x0312, 0x0312, 1):
+            return "skip" if message.wParam == 2 else "capture"
+        return None
 
     def close(self):
+        self.user.UnregisterHotKey(None, 2)
         self.user.UnregisterHotKey(None, 1)
 
 
@@ -67,28 +74,33 @@ class EvidenceSession:
 
     def run(self):
         shortcut = None
-        number = 0
+        saved = skipped = 0
         total = len(self.labels)
         try:
             source = self.source_factory()
             shortcut = self.hotkey_factory(self.key)
             for number, label in enumerate(self.labels):
-                self.progress = CaptureProgress(number, total, f"{self.key} saves {label}.")
+                self.progress = CaptureProgress(saved, total, f"{self.key} saves {label} ({number+1}/{total}).")
                 while not self.stop_event.wait(.025):
-                    if not shortcut.pressed():
+                    event = shortcut.event()
+                    if event is None:
                         continue
+                    if event == "skip":
+                        skipped += 1
+                        break
                     try:
                         self.save(self.folder, label, source=source, sequence=number+1, **self.options)
                     except (OSError, ValueError) as error:
-                        self.progress = CaptureProgress(number, total, f"{error} Still waiting for {label}.")
+                        self.progress = CaptureProgress(saved, total, f"{error} Still waiting for {label}.")
                         continue
+                    saved += 1
                     break
                 else:
-                    self.progress = CaptureProgress(number, total, "Capture session stopped.")
+                    self.progress = CaptureProgress(saved, total, "Capture session stopped.")
                     return
-            self.progress = CaptureProgress(total, total, "Capture session complete.")
+            self.progress = CaptureProgress(saved, total, f"Capture session complete. {skipped} labels skipped.")
         except (OSError, ValueError, AttributeError) as error:
-            self.progress = CaptureProgress(number, total, str(error))
+            self.progress = CaptureProgress(saved, total, str(error))
         finally:
             if shortcut is not None:
                 shortcut.close()

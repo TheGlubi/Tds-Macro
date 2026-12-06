@@ -164,7 +164,7 @@ def gui_start():
             if sys.platform == "win32":
                 hotkey = WindowsCaptureHotkey("Ctrl+Shift+F9")
                 try:
-                    hotkey.pressed()
+                    hotkey.event()
                 finally:
                     hotkey.close()
             dynamic.dialog.destroy()

@@ -166,6 +166,8 @@ class GameMonitor:
         sequence = 0
         previous_client = None
         session_gap = False
+        startup_absent = 0
+        checked_at = -float("inf")
         while not self.stop_event.is_set():
             started = time.monotonic()
             try:
@@ -175,6 +177,7 @@ class GameMonitor:
                     self.dry_run.missing_client()
                 previous_client = client
                 session_gap = False
+                startup_absent = 0
                 sequence += 1
                 frame = Frame(sequence, stamp, image, client.rect)
                 fields = interpret(frame)
@@ -203,6 +206,13 @@ class GameMonitor:
                     if previous_client is not None:
                         session_gap = session_gap or not self.source.still_exists(previous_client)
                         if session_gap:
+                            strategy = self.dry_run.missing_client()
+                    elif hasattr(self.source, "player_window_visible"):
+                        if started - checked_at >= 1:
+                            checked_at = started
+                            absence = self.source.player_window_visible() is False
+                            startup_absent = startup_absent + 1 if absence else 0
+                        if startup_absent >= 2:
                             strategy = self.dry_run.missing_client()
                 self.latest = MonitorView(str(error), strategy=strategy)
             self.stop_event.wait(max(0.0, INTERVAL - (time.monotonic()-started)))

@@ -159,9 +159,10 @@ class ExportTests(unittest.TestCase):
 
         class Shortcut:
             closed = False
+            events = iter(("capture", "capture", "skip", "capture"))
 
-            def pressed(self):
-                return True
+            def event(self):
+                return next(self.events)
 
             def close(self):
                 self.closed = True
@@ -174,14 +175,15 @@ class ExportTests(unittest.TestCase):
                 raise OSError("Focus changed.")
 
         with TemporaryDirectory() as root:
-            session = EvidenceSession(Path(root), "Ctrl+Shift+F9", ["camera-anchor", "camera-shifted"],
+            session = EvidenceSession(Path(root), "Ctrl+Shift+F9", ["camera-anchor", "loading", "camera-shifted"],
                                       source_factory=object, hotkey_factory=lambda _: shortcut, save=save)
             session.run()
         self.assertEqual([(label, i) for _, label, i in attempted],
-                         [("camera-anchor", 1), ("camera-anchor", 1), ("camera-shifted", 2)])
+                         [("camera-anchor", 1), ("camera-anchor", 1), ("camera-shifted", 3)])
         self.assertEqual({folder for folder, _, _ in attempted}, {session.folder})
         self.assertTrue(shortcut.closed)
         self.assertEqual(session.progress.saved, 2)
+        self.assertIn("1 labels skipped", session.progress.note)
 
     def test_zip_parts_are_below_limit_and_keep_pairs(self):
         with TemporaryDirectory() as directory:

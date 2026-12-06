@@ -26,6 +26,10 @@ SAMPLES = (
     "dj-track", "commander-ready", "ability-effect", "enemy-count", "guardian-hp",
     "results", "disconnect", "unknown-game-screen",
     "camera-shifted", "tower-slot-empty", "same-type-other-slot", "auto-skip", "victory", "defeat",
+    "client-ready", "tds-joining", "map-list-no-cataclysm", "map-confirmed", "lifecycle-loadout",
+    "solo-mode", "fallen-vote", "modifier-before", "modifier-after", "modifiers-confirmed", "speed-normal",
+    "speed-double", "camera-spawn", "camera-overview", "camera-centered", "camera-oriented", "match-ready",
+    "match-start", "play-again", "repeat-transition", "rejoin",
 )
 
 
@@ -57,6 +61,7 @@ class WindowsCapture:
                         ("flags",W.DWORD),("name",W.WCHAR*32)]
 
         self.monitor_type = Monitor
+        self.window_callback = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
         for dll,name,args,result in (
             (self.user,"GetForegroundWindow",[],W.HWND),
             (self.user,"GetWindowThreadProcessId",[W.HWND,C.POINTER(W.DWORD)],W.DWORD),
@@ -64,6 +69,8 @@ class WindowsCapture:
             (self.user,"ClientToScreen",[W.HWND,C.POINTER(W.POINT)],W.BOOL),
             (self.user,"GetDpiForWindow",[W.HWND],W.UINT),
             (self.user,"IsIconic",[W.HWND],W.BOOL),
+            (self.user,"IsWindowVisible",[W.HWND],W.BOOL),
+            (self.user,"EnumWindows",[self.window_callback,W.LPARAM],W.BOOL),
             (self.user,"WindowFromPoint",[W.POINT],W.HWND),
             (self.user,"GetAncestor",[W.HWND,W.UINT],W.HWND),
             (self.user,"MonitorFromWindow",[W.HWND,W.DWORD],W.HMONITOR),
@@ -93,6 +100,27 @@ class WindowsCapture:
     def still_exists(self, client):
         pid = W.DWORD()
         return bool(self.user.GetWindowThreadProcessId(client.handle, C.byref(pid)) and pid.value == client.process_id)
+
+    def player_window_visible(self):
+        found = False
+        checked = set()
+
+        @self.window_callback
+        def inspect(window, _data):
+            nonlocal found
+            if self.user.IsWindowVisible(window):
+                pid = W.DWORD()
+                self.user.GetWindowThreadProcessId(window, C.byref(pid))
+                if pid.value and pid.value not in checked:
+                    checked.add(pid.value)
+                    try:
+                        found = self.process_name(pid.value) == "robloxplayerbeta.exe"
+                    except OSError:
+                        pass
+            return not found
+
+        complete = self.user.EnumWindows(inspect, 0)
+        return found if complete or found else None
 
     def foreground(self):
         window = self.user.GetForegroundWindow()

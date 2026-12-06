@@ -2,10 +2,11 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from .camera_initialization import CameraInitialization
 from .engine import missing_dependencies, next_construction, ordered_rules, predicate, strategy_value, task_window
 from .interface import Interface
 from .profile import read_json, validate
-from .tds_lifecycle import Lifecycle
+from .tds_lifecycle import Lifecycle, MODIFIER_FIELDS
 from .tower_evidence import selected_tower, tower_at, valid_level
 from .tower_workflow import TowerStep, TowerWorkflow, valid_price
 from .visual import Observation, Reading
@@ -74,12 +75,15 @@ def conditions(condition, lookup):
 class DryRun:
     """Uses the engine's task order and evidence predicates without an input arbiter."""
 
-    def __init__(self, camera=None, *, camera_issue=None, lifecycle_decoder=None, lifecycle_issue=None):
+    def __init__(self, camera=None, *, camera_issue=None, lifecycle_decoder=None, lifecycle_issue=None,
+                 approved_modifiers=None):
         self.profile = read_json(TEEHEE_PATH)
         if errors := validate(self.profile):
             raise ValueError("\n".join(errors))
         self.camera = camera
         self.camera_issue = camera_issue
+        if approved_modifiers is not None:
+            self.profile["setup"]["modifiers"] = approved_modifiers
         self.lifecycle = Lifecycle(self.profile["setup"], lifecycle_decoder)
         self.lifecycle_issue = lifecycle_issue
         self.interface = Interface(
@@ -89,20 +93,27 @@ class DryRun:
             ability_confirmation=lambda *args: False, track_order=(), tower_transactions=TowerWorkflow({}, {}),
         )
         self.completed = set()
+        opening = self.profile["actions"][0]["target"]
+        self.camera_init = CameraInitialization(self.profile["towers"][opening]["placement"])
 
     def observe(self, frame, fields, *, hud_only=False):
         obs = self.interface.observe(frame, fields)
         lifecycle = self.lifecycle.observe(frame) if not hud_only else self.lifecycle.step(None)
         screen = Requirement(f"Lifecycle · {lifecycle.state}", "Observed" if lifecycle.setup_verified else "Waiting",
                              f"{lifecycle.proposal}. {self.lifecycle_issue or lifecycle.evidence}")
-        if lifecycle.state in ("Lobby", "Joining", "MapSelection", "VipSelection", "ModeAndModifiers",
+        if lifecycle.state in ("MatchReady", "InMatch") and lifecycle.command in (
+                "set_speed_2", "select_solo", "vote_fallen", "configure_modifiers", "disable_excluded_modifier", *MODIFIER_FIELDS):
+            return DryRunReport(lifecycle.proposal, lifecycle.evidence, (screen,))
+        if lifecycle.state in ("ClientReady", "Lobby", "Joining", "MapSelection", "VipSelection", "ModeAndModifiers",
                                "Loading", "Results", "Reconnecting"):
+            self.camera_init.reset()
             if lifecycle.state in ("Lobby", "Results", "Reconnecting"):
                 self.completed.clear()
             return DryRunReport(lifecycle.proposal, lifecycle.evidence, (screen,), observed_steps=len(self.completed))
         if lifecycle.state == "InMatch":
             for name, value in (("state", "InMatch"), ("setup_verified", lifecycle.setup_verified)):
                 obs.readings[name] = Reading(value, frame.id, frame.timestamp, (0, 0, 0, 0), "tds.lifecycle", 1.0)
+        camera_plan = None
         if hud_only:
             alignment = Requirement("Camera", "Missing", "This recording contains HUD and panel crops only.")
         elif self.camera is None:
@@ -111,11 +122,10 @@ class DryRun:
             registered = self.camera.register(frame)
             self.interface.placements.clear()
             self.interface.placements.update(registered.points)
-            if registered.points:
-                alignment = Requirement("Camera", "Observed", f"{len(registered.points)} marks registered · {len(registered.rejected)} withheld.")
-            else:
-                reason = next(iter(registered.rejected.values()), "Mark and register at least one strategy placement.")
-                alignment = Requirement("Camera", "Waiting", reason)
+            camera_plan = self.camera_init.assess(frame, self.camera.marks, registered, lifecycle.observation)
+            alignment = Requirement("Camera", "Observed" if camera_plan.aligned else "Waiting",
+                                    f"{camera_plan.message}. {camera_plan.reason} "
+                                    f"{len(registered.points)} marks registered · {len(registered.rejected)} withheld.")
         else:
             scores = self.camera.compare(frame)
             if scores is None:
@@ -127,16 +137,24 @@ class DryRun:
                 alignment = Requirement("Camera", "Waiting", f"Restore the manual camera view. Mismatch: {missed}.")
         plan = self.preview(obs, alignment)
         if lifecycle.state == "MatchReady":
-            return DryRunReport(lifecycle.proposal, alignment.detail, (screen, alignment))
+            if alignment.status == "Observed" and lifecycle.setup_verified and "ready" in lifecycle.observation.buttons:
+                return DryRunReport("Propose pressing Ready", "Setup and build camera are verified. Await a distinct match-start screen.",
+                                    (screen, alignment))
+            heading = camera_plan.message if camera_plan and not camera_plan.aligned else lifecycle.proposal
+            reason = ("Verify Cataclysm, Solo, Fallen, modifiers and 2× first." if alignment.status == "Observed"
+                      and not lifecycle.setup_verified else alignment.detail)
+            return DryRunReport(heading, reason, (screen, alignment))
         return replace(plan, requirements=(screen, *plan.requirements))
 
     def missing_client(self):
         self.completed.clear()
+        self.camera_init.reset()
         report = self.lifecycle.missing_client()
         return DryRunReport(report.proposal, report.evidence, (Requirement("Lifecycle", "Waiting", report.state),))
 
     def suspend(self):
         self.lifecycle.suspend()
+        self.camera_init.reset()
         self.completed.clear()
 
     def preview(self, obs, alignment):

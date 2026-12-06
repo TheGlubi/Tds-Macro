@@ -1,6 +1,6 @@
 # Dynamic Cataclysm camera and passive lifecycle
 
-[Measured validation on five real Cataclysm views](cataclysm-camera-validation.md)
+[Measured validation on five real Cataclysm views](cataclysm-camera-validation.md) · [Lifecycle planner and ordered capture preset](lifecycle-planner.md)
 
 ## Register placements in a different view
 
@@ -40,7 +40,7 @@ Local reviewed templates can be developed with **Calibration → Save draft** an
 }
 ```
 
-Use full-client templates verified from real observations. The supported state names are `Joining`, `Lobby`, `MapSelection`, `VipSelection`, `ModeAndModifiers`, `Loading`, `MatchReady`, `InMatch`, `Results` and `Reconnecting`. No real lifecycle templates are bundled yet. The expected Cataclysm recipe and five unnamed guide references remain in the Teehee profile. Live launch, navigation, voting, gameplay, repeating and automated recovery remain disabled under the original rules review.
+Use full-client templates verified from real observations. The supported state names are `ClientReady`, `Joining`, `Lobby`, `MapSelection`, `VipSelection`, `ModeAndModifiers`, `Loading`, `MatchReady`, `InMatch`, `Results` and `Reconnecting`. A bundled recognizer covers the stationary Ready prompt. The remaining real screens need local templates. The expected Cataclysm recipe and five unnamed guide references remain in the Teehee profile. Live launch, navigation, voting, gameplay, repeating and automated recovery remain disabled under the original rules review.
 
 ## One planned capture session
 

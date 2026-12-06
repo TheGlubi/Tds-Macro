@@ -10,7 +10,17 @@ from tkinter import filedialog, ttk
 from .evidence_session import EvidenceSession, HOTKEYS, export_session
 
 
+LIFECYCLE_SETUP = (
+    "map-confirmed", "lifecycle-loadout", "solo-mode", "fallen-vote", *("modifier-before", "modifier-after")*5,
+    "modifiers-confirmed", "speed-normal", "speed-double", "loading", "camera-spawn", "camera-overview",
+    "camera-centered", "camera-oriented", "camera-anchor", "match-ready", "match-start", "results", "play-again",
+    "repeat-transition",
+)
 PLANS = {
+    "Lifecycle · ordinary": ", ".join(("client-ready", "tds-joining", "lobby", "map-list", *LIFECYCLE_SETUP)),
+    "Lifecycle · VIP fallback": ", ".join(("client-ready", "tds-joining", "lobby", "map-list-no-cataclysm", "vip-map",
+                                             *LIFECYCLE_SETUP)),
+    "Lifecycle · recovery": "disconnect, rejoin, tds-joining, lobby",
     "Camera views": "camera-anchor, camera-shifted, camera-shifted, camera-shifted, camera-anchor",
     "Join and setup": "lobby, map-list, mode-modifiers-speed, loading, camera-anchor",
     "Placement and result": "tower-slot-empty, loadout-hover-price, placement-legal, placement-illegal, "
@@ -29,7 +39,7 @@ class EvidenceView:
         self.dialog.protocol("WM_DELETE_WINDOW", self.dialog.withdraw)
         panel = ttk.Frame(self.dialog, padding=14)
         panel.pack(fill="both", expand=True)
-        ttk.Label(panel, text="Choose the order, then press your shortcut in the focused Roblox window for each label.",
+        ttk.Label(panel, text="Press your shortcut in Roblox for each label. Add Alt to the shortcut to skip a label.",
                   wraplength=650).pack(anchor="w")
         row = ttk.Frame(panel)
         row.pack(fill="x", pady=4)
@@ -39,10 +49,11 @@ class EvidenceView:
         self.preset = tk.StringVar(master=panel, value=next(iter(PLANS)))
         presets = ttk.Combobox(row, state="readonly", values=tuple(PLANS), textvariable=self.preset, width=21)
         presets.pack(side="left", padx=(0, 8))
-        presets.bind("<<ComboboxSelected>>", lambda _: self.labels.set(PLANS[self.preset.get()]))
-        self.labels = tk.StringVar(master=panel, value=PLANS[self.preset.get()])
-        ttk.Label(panel, text="Capture labels in order, separated by commas").pack(anchor="w")
-        ttk.Entry(panel, textvariable=self.labels, width=88).pack(fill="x", pady=(0, 5))
+        ttk.Label(panel, text="Capture labels in order. Remove unavailable screens before arming.").pack(anchor="w")
+        self.plan_text = tk.Text(panel, width=79, height=5, wrap="word")
+        self.plan_text.pack(fill="x", pady=(0, 5))
+        self.plan_text.insert("1.0", PLANS[self.preset.get()])
+        presets.bind("<<ComboboxSelected>>", self.choose_plan)
         ttk.Label(panel, text="Preset captures use English fullscreen and 100% in-game UI scale. "
                              "Hide chat and voice overlays before saving full frames.", wraplength=650).pack(anchor="w")
         actions = ttk.Frame(panel)
@@ -56,10 +67,14 @@ class EvidenceView:
         self.status.set("Evidence stays local.")
         self.refresh()
 
+    def choose_plan(self, _event):
+        self.plan_text.delete("1.0", "end")
+        self.plan_text.insert("1.0", PLANS[self.preset.get()])
+
     def start(self):
         from .profile import write_json
         try:
-            labels = [label.strip() for label in self.labels.get().split(",") if label.strip()]
+            labels = [label.strip() for label in self.plan_text.get("1.0", "end").split(",") if label.strip()]
             self.session = EvidenceSession(self.app.directory / "capture-sessions", self.key.get(), labels)
             self.app.settings["evidence_hotkey"] = self.key.get()
             write_json(self.app.directory / "settings.json", self.app.settings, backup=True)
